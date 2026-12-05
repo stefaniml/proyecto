@@ -32,8 +32,10 @@ python3 main.py         Linux / WSL
       0. Volver al menú principal
 2. Módulo 2 · Sincronización: mutex, productor-consumidor, interbloqueo
 3. Módulo 3 · Memoria: asignación contigua, MMU y reemplazo
-4. Gráficos de todos los módulos
-5. Pruebas automáticas (pytest)
+4. Módulo 4 · E/S y archivos: DMA, búfer, spooling y permisos
+5. Módulo 5 · Seguridad: contraseñas, control de acceso, cifrado y firewall
+6. Gráficos de todos los módulos
+7. Pruebas automáticas (pytest)
 0. Salir
 ```
 
@@ -50,9 +52,69 @@ Las salidas (bitácoras, métricas, figuras) quedan en `resultados/` con el
 prefijo de su módulo (`m1_…`). Los gráficos se dibujan con los datos de la
 última ejecución de cada parte.
 
+## Módulo 4 — Entrada/salida y sistema de archivos
+
+**E/S (Semana 9).** El POS del banco es un aparato mucho más lento que el
+mostrador. Lo que cambia entre los tres métodos no es lo que tarda el aparato,
+sino cuánto mostrador se gasta en atenderlo. Para 4 096 bytes:
+
+| Método | CPU | % de la transferencia | Avisos |
+|---|---|---|---|
+| Sondeo (votación) | 40 960 µs | 100 % | 0 |
+| Interrupciones | 22 528 µs | 55 % | 4 096 |
+| DMA | 25 µs | 0,06 % | 1 |
+
+El DMA cuesta lo mismo con 4 KB que con 64 KB: solo se prepara una vez y avisa
+al final.
+
+**Búfer y spooling.** Con 8 boletas, imprimir 12 ms y revisar 5 ms: 136 ms sin
+búfer y 101 ms con doble búfer. El búfer no acelera la impresora, evita que el
+mostrador se quede parado. Con tres recepcionistas imprimiendo a la vez y sin
+cola, las líneas de las tres boletas salen mezcladas y ninguna sirve; con la
+cola del spool salen las tres enteras.
+
+**Archivos (Semana 10).** Tres roles y tres archivos del hotel. La matriz de
+acceso se lee por columna (ACL) o por fila (capacidades), y al traducirla a
+Linux da `tarifas.csv` 640, `reservas.csv` 660 y `caja.log` 400.
+
+En el archivador del sótano, las gavetas que hay que abrir para llegar a la
+parte *k* de un expediente: contigua 1, enlazada *k*, indexada siempre 2. Con
+8 gavetas libres pero el mayor tramo seguido de 5, un expediente de 6 gavetas
+contiguas no entra: eso es fragmentación externa.
+
+## Módulo 5 — Seguridad y control de acceso
+
+**Contraseñas (Semana 11).** No se guarda la contraseña, se guarda una huella
+PBKDF2 con una sal distinta por usuario. Dos recepcionistas con la misma clave
+quedan con huellas distintas, y tres fallos seguidos bloquean la cuenta.
+
+**Fuerza bruta.** A 10⁹ intentos por segundo, 8 minúsculas caen en 3,5 minutos
+y 12 minúsculas aguantan 3 años. Partiendo de 8 minúsculas, añadir cuatro
+caracteres multiplica el trabajo por 456 976; ampliar a 95 símbolos, solo por
+31 768. Pesa más la longitud que la variedad.
+
+**Autenticación contra autorización.** Son dos preguntas seguidas: quién eres
+—la contraseña— y qué puedes hacer —la matriz de acceso, que es la misma del
+Módulo 4, no una nueva—. El hotel usa RBAC: los permisos cuelgan del puesto,
+así que ascender a alguien es cambiar su rol, sin tocar ningún archivo. Todo
+intento denegado queda en la bitácora.
+
+**Cifrado.** Cifrar esconde el contenido, firmar demuestra que nadie lo tocó y
+el hash lo hace detectable. El cifrador es **didáctico**, escrito con la
+biblioteca estándar para ver el mecanismo: no sirve para datos reales, eso es
+GPG o AES.
+
+**Firewall.** Lista ordenada de reglas: gana la primera que coincide y lo que
+no coincide con ninguna cae en la política por defecto. Con `DROP` por defecto
+solo pasa lo listado; una regla permisiva arriba deja sin efecto a la
+restrictiva de abajo.
+
+**Virtualización (Semana 12).** Comparación conceptual máquina virtual contra
+contenedor y qué conviene para cada servicio del hotel.
+
 ## Pruebas
 
-Opción **5** del menú, o desde la terminal:
+Opción **7** del menú, o desde la terminal:
 
 ```
 python -m pytest tests -v
@@ -62,6 +124,8 @@ python -m pytest tests -v
 |---|---|
 | `tests/test_modulo1.py` | Planificación: los promedios de la jornada corta coinciden con los calculados a mano; SJF tiene la menor espera y Round Robin la menor respuesta; no se pierde ninguna solicitud; las métricas se reconstruyen desde la bitácora. Hilos: con hilos las tareas van a la vez. Procesos: un hijo por solicitud, cada uno con su PID y atendidos en paralelo (solo en Linux/WSL; en Windows aparece como *skipped*). |
 | `tests/test_modulo2.py` | Sin mutex la misma habitación se entrega más de una vez; con mutex, exactamente una. El armario no pierde ni duplica sábanas y nunca pasa de su capacidad. Sin orden hay interbloqueo; con asignación asimétrica, 20 rondas seguidas sin bloqueo. |
+| `tests/test_modulo5.py` | Sin sal dos usuarios con la misma clave se delatan; con sal, no, y la contraseña no queda guardada. Tres fallos seguidos bloquean la cuenta. Autenticar no es autorizar: se entra y aun así no se puede. RBAC: cambiar de puesto cambia los permisos. Cifrado: la clave equivocada y el archivo alterado se detectan. Firewall: gana la primera regla que coincide y lo no listado cae en la política. |
+| `tests/test_modulo4.py` | E/S: sondeo, interrupciones y DMA cuestan los microsegundos de la práctica, y el DMA no depende del tamaño. Doble búfer: 136 ms sin búfer y 101 ms con él, y el cuello de botella cambia de lado. Spooling: sin cola ninguna boleta sale entera, con cola salen las tres. Permisos: la matriz del hotel da los modos 640, 660 y 400. Archivador: lecturas por método, fragmentación interna y externa, y la cadena FAT. |
 | `tests/test_modulo3.py` | La MMU traduce tres direcciones calculadas a mano; una página fuera de la tabla es un fallo de página. Fragmentación externa: sobra sitio pero el grupo no entra. FIFO, LRU y Óptimo dan los fallos contados a mano, y Óptimo ≤ LRU ≤ FIFO. |
 
 ## Estructura
@@ -85,6 +149,19 @@ modulo1_procesos/           Módulo 1 — procesos, hilos y planificación
     fcfs.py · sjf.py · round_robin.py · prioridad.py
 modulo2_sincronizacion/     Módulo 2 — registro, limpieza, interbloqueo
 modulo3_memoria/            Módulo 3 — contigua/ y paginacion/
+modulo5_seguridad/          Módulo 5 — seguridad y control de acceso
+  autenticacion.py          hash, sal, PBKDF2 y bloqueo por intentos
+  fuerza_bruta.py           cuánto aguanta una contraseña
+  acceso.py                 sesión, autorización (RBAC) y bitácora
+  cifrado.py                cifrar, descifrar, sellar y resumir (didáctico)
+  firewall.py               reglas ordenadas y política por defecto
+  virtualizacion.py         máquina virtual contra contenedor (semana 12)
+modulo4_es_archivos/        Módulo 4 — es/ y archivos/
+  es/dispositivos.py        sondeo, interrupciones y DMA: coste de CPU
+  es/buffer.py              sin búfer contra doble búfer
+  es/spooling.py            cola de impresión con hilos
+  archivos/permisos.py      matriz de acceso, ACL, capacidades y modo octal
+  archivos/asignacion.py    contigua, enlazada, indexada, FAT y fragmentación
 tests/                      pruebas con pytest
 resultados/                 salidas generadas (no se versionan)
 ```

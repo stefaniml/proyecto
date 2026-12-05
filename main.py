@@ -131,6 +131,188 @@ def m3_memoria():
         print(f"    {nombre.upper():<7} {fallos} fallos de página")
 
 
+# ================================================================== Módulo 4 ===
+def m4_es_archivos():
+    from modulo4_es_archivos.archivos import asignacion, permisos
+    from modulo4_es_archivos.es import buffer, dispositivos
+    from modulo4_es_archivos.es.spooling import Impresora
+
+    def seccion(n, titulo):
+        print(f"\n  [{n}] {titulo}")
+
+    # --- 1. el verificador de tarjetas: sondeo, interrupciones y DMA ---------
+    seccion(1, "El POS del banco: tres maneras de esperar un aparato lento")
+    print(f"      {'Metodo':<20}{'CPU (us)':>12}{'% del total':>13}{'Avisos':>9}")
+    for n in (4096, 65536):
+        print(f"      -- transferencia de {n} bytes "
+              f"(el aparato tarda {dispositivos.transferencia_us(n):,.0f} us) --")
+        for metodo, d in dispositivos.comparar(n).items():
+            print(f"      {dispositivos.NOMBRE[metodo]:<20}{d['cpu_us']:>12,.0f}"
+                  f"{d['porcentaje']:>12.2f}%{d['avisos']:>9,}")
+    print("\n      El aparato tarda lo mismo en los tres casos. Lo que cambia es")
+    print("      cuanto mostrador se gasta en atenderlo.")
+
+    # --- 2. la impresora de boletas: sin bufer y con doble bufer -------------
+    seccion(2, "La impresora de boletas: imprimir y revisar a la vez")
+    print(f"      {'Escenario':<30}{'Sin bufer':>11}{'Doble bufer':>13}{'Ahorro':>9}")
+    for lectura, proceso in ((12, 5), (5, 12)):
+        d = buffer.comparar(8, lectura, proceso)
+        etiqueta = f"imprimir {lectura} ms, revisar {proceso} ms"
+        print(f"      {etiqueta:<30}{d['sin_buffer_ms']:>9} ms{d['doble_buffer_ms']:>11} ms"
+              f"{d['ahorro_ms']:>7} ms")
+        print(f"        marca el ritmo: {d['cuello_de_botella']}")
+    print("\n      El bufer no hace mas rapida a la impresora: evita que el")
+    print("      mostrador se quede parado esperandola.")
+
+    # --- 3. spooling: tres recepcionistas y una sola impresora ---------------
+    seccion(3, "Spooling: tres boletas a la vez en una sola impresora")
+    for con_cola, como in ((False, "Sin cola: los tres escriben directo"),
+                           (True, "Con cola: dejan el trabajo en la bandeja")):
+        impresora = Impresora(con_cola)
+        d = impresora.simular(3)
+        print(f"      {como:<42}{d['boletas_intactas']} de {d['recepcionistas']} "
+              f"boletas enteras  ->  {d['cortes']} corte(s)")
+        if not con_cola:
+            print("        asi sale el papel:")
+            for linea in impresora.ticket():
+                print(f"          {linea}")
+
+    # --- 4. permisos del hotel ----------------------------------------------
+    seccion(4, "Quien puede tocar que: matriz de acceso y modo de Linux")
+    print(f"      {'Archivo':<16}{'Modo':>6}   "
+          + "".join(f"{rol:<18}" for rol in permisos.ROLES))
+    print(f"      {'':<16}{'':>6}   " + "".join(f"{'leer/escribir':<18}"
+                                                for _ in permisos.ROLES))
+    for fila in permisos.tabla():
+        print(f"      {fila['archivo']:<16}{fila['modo']:>6}   "
+              + "".join(f"{fila[rol]:<18}" for rol in permisos.ROLES))
+    print("\n      Por columna es la ACL; por fila, las capacidades del rol.")
+    print(f"      Llavero de recepcion: {permisos.capacidades('recepcionista')}")
+
+    # --- 5. el archivador del sotano ----------------------------------------
+    seccion(5, "El archivador: contigua, enlazada e indexada")
+    print("      Gavetas que hay que abrir para llegar a la parte k:")
+    print(f"      {'Metodo':<12}" + "".join(f"{'k=' + str(k):>7}" for k in (1, 3, 5)))
+    for metodo in asignacion.METODOS:
+        print(f"      {metodo:<12}"
+              + "".join(f"{asignacion.lecturas(metodo, k):>7}" for k in (1, 3, 5)))
+
+    print("\n      Archivador: " + " ".join(g or "--" for g in asignacion.ARCHIVADOR))
+    print(f"      {asignacion.libres()} gavetas libres, pero el mayor tramo seguido es "
+          f"{asignacion.mayor_hueco()}")
+    print(f"      Un expediente de 6 gavetas seguidas: "
+          f"{'entra' if asignacion.entra_contiguo(6) else 'NO entra'}"
+          f"  ->  fragmentacion externa {asignacion.fragmentacion_externa(6)} gavetas")
+
+    print("\n      Fragmentacion interna (gavetas de 4096 bytes):")
+    for tamano in (10_240, 4_097, 4_096):
+        bloques, sobra = asignacion.bloques_y_fragmentacion(tamano)
+        print(f"        {tamano:>6,} bytes -> {bloques} gaveta(s), "
+              f"se desperdician {sobra:,} bytes")
+
+    print(f"\n      Cadena FAT desde la gaveta 4: "
+          f"{' -> '.join(str(g) for g in asignacion.cadena(asignacion.FAT, 4))} -> FIN")
+    print(f"      Una gaveta indice lista {asignacion.punteros_por_bloque():,} gavetas "
+          f"-> expediente maximo de {asignacion.tamano_maximo_indexado():,} bytes")
+
+
+# ================================================================== Módulo 5 ===
+def m5_seguridad():
+    from modulo5_seguridad import cifrado, firewall, fuerza_bruta, virtualizacion
+    from modulo5_seguridad.acceso import MODELO_DEL_HOTEL, SistemaDelHotel
+
+    def seccion(n, titulo):
+        print(f"\n  [{n}] {titulo}")
+
+    # --- 1. como se guardan las contrasenas ---------------------------------
+    seccion(1, "Las contrasenas del personal: hash y sal")
+    sistema = SistemaDelHotel(iteraciones=20_000)
+    sistema.dar_de_alta("ana", "Clave-Ana-2026", "recepcionista")
+    sistema.dar_de_alta("luis", "Clave-Ana-2026", "practicante")   # misma clave
+    sistema.dar_de_alta("don celso", "Clave-Celso-2026", "gerente")
+
+    print("      Ana y Luis eligieron LA MISMA clave. Asi queda el archivo:")
+    print(f"      {'Usuario':<12}{'Rol':<16}{'Sal':<22}{'Huella':<22}")
+    for fila in sistema.usuarios.filas():
+        print(f"      {fila['usuario']:<12}{fila['rol']:<16}{fila['sal']:<22}"
+              f"{fila['huella']:<22}")
+    print("\n      La contrasena no esta escrita en ninguna parte, y como cada uno")
+    print("      tiene su sal, dos claves iguales no se ven iguales.")
+
+    print("\n      Intentos de inicio de sesion:")
+    for clave in ("mala", "mala", "mala", "Clave-Ana-2026"):
+        r = sistema.entrar("ana", clave)
+        print(f"        clave '{clave}'  ->  {r['motivo']}")
+    sistema.usuarios.bloqueados["ana"] = 0          # se desbloquea para seguir
+
+    # --- 2. cuanto aguanta una contrasena -----------------------------------
+    seccion(2, "Fuerza bruta: cuanto aguanta cada contrasena")
+    print(f"      {'Contrasena':<24}{'Combinaciones':>28}   Tiempo (peor caso)")
+    for fila in fuerza_bruta.tabla():
+        print(f"      {fila['descripcion']:<24}{fila['combinaciones']:>28,}   "
+              f"{fila['tiempo']}")
+    d = fuerza_bruta.pesa_mas_la_longitud()
+    print(f"\n      Partiendo de 8 minusculas: anadir 4 caracteres multiplica el")
+    print(f"      trabajo por {d['alargar_a_12']:,}; pasar a 95 simbolos, solo por "
+          f"{d['ampliar_a_95']:,}.")
+    print("      Pesa mas la longitud que la variedad.")
+
+    # --- 3. autenticar no es autorizar --------------------------------------
+    seccion(3, f"Control de acceso ({MODELO_DEL_HOTEL}): entrar no es poder")
+    sistema.entrar("ana", "Clave-Ana-2026")
+    sistema.entrar("don celso", "Clave-Celso-2026")
+    print(f"      {'Quien':<12}{'Intenta':<32}{'Resultado'}")
+    intentos = [("ana", "leer", "reservas.csv"), ("ana", "escribir", "reservas.csv"),
+                ("ana", "escribir", "tarifas.csv"), ("ana", "leer", "caja.log"),
+                ("don celso", "leer", "caja.log")]
+    for quien, accion, archivo in intentos:
+        r = sistema.operar(quien, accion, archivo)
+        marca = "permitido" if r["permitido"] else f"DENEGADO - {r['motivo']}"
+        print(f"      {quien:<12}{accion + ' ' + archivo:<32}{marca}")
+
+    print(f"\n      Llavero de Ana: {sistema.permisos_de('ana')}")
+    sistema.cambiar_de_puesto("ana", "gerente")
+    print("      La ascienden a gerente. No se toca ningun archivo, solo su rol:")
+    print(f"      Llavero de Ana: {sistema.permisos_de('ana')}")
+    print(f"      Anotados en la bitacora: {len(sistema.denegados())} intentos "
+          f"denegados (los 3 logins fallidos, el bloqueo y los 2 de la tabla)")
+
+    # --- 4. cifrado del archivo de tarifas ----------------------------------
+    seccion(4, "La caja fuerte: cifrar el archivo de tarifas")
+    d = cifrado.demostrar()
+    print(f"      Original: {d['original']}")
+    print(f"      Cifrado : {d['cifrado']}")
+    for prueba, resultado in d["pruebas"].items():
+        print(f"        {prueba:<24}{resultado}")
+    print("\n      (Cifrador didactico con la biblioteca estandar: sirve para ver")
+    print("      el mecanismo, no para proteger datos reales. Eso es GPG o AES.)")
+
+    # --- 5. firewall ---------------------------------------------------------
+    seccion(5, "El firewall del servidor del hotel")
+    print(f"      Reglas: " + "  ".join(f"{p}/{n}->{d}" for p, n, d in firewall.REGLAS))
+    print(f"      Politica por defecto: {firewall.POLITICA_POR_DEFECTO}\n")
+    print(f"      {'Paquete':<12}{'Servicio':<16}{'Decision':<10}Por que")
+    for fila in firewall.probar():
+        print(f"      {fila['paquete']:<12}{fila['servicio']:<16}"
+              f"{fila['decision']:<10}{fila['motivo']}")
+    print("\n      Si se pone una regla permisiva arriba, la de abajo deja de valer:")
+    permisiva = [("tcp", 3306, "ACCEPT")] + firewall.REGLAS
+    print(f"        tcp/3306 con la lista normal   -> "
+          f"{firewall.evaluar('tcp', 3306)['decision']}")
+    print(f"        tcp/3306 con ACCEPT arriba     -> "
+          f"{firewall.evaluar('tcp', 3306, permisiva)['decision']}")
+
+    # --- 6. virtualizacion ---------------------------------------------------
+    seccion(6, "Virtualizacion: maquina virtual o contenedor (semana 12)")
+    print(f"      {'Aspecto':<22}{'Maquina virtual':<38}{'Contenedor'}")
+    for fila in virtualizacion.tabla():
+        print(f"      {fila['aspecto']:<22}{fila['maquina_virtual']:<38}"
+              f"{fila['contenedor']}")
+    print("\n      Para el hotel:")
+    for servicio, (donde, por_que) in virtualizacion.RECOMENDACION.items():
+        print(f"        {servicio:<20}{donde:<18}{por_que}")
+
+
 # ================================================================= gráficos ===
 def graficos():
     from analisis import graficos as g
@@ -160,6 +342,8 @@ OPCIONES = [
     ("Módulo 1 · Procesos, hilos y planificación", MODULO1, False),
     ("Módulo 2 · Sincronización: mutex, productor-consumidor, interbloqueo", m2_sincronizacion, False),
     ("Módulo 3 · Memoria: asignación contigua, MMU y reemplazo", m3_memoria, False),
+    ("Módulo 4 · E/S y archivos: DMA, búfer, spooling y permisos", m4_es_archivos, False),
+    ("Módulo 5 · Seguridad: contraseñas, control de acceso, cifrado y firewall", m5_seguridad, False),
     ("Gráficos de todos los módulos", graficos, False),
     ("Pruebas automáticas (pytest)", pruebas, False),
 ]
