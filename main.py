@@ -313,6 +313,73 @@ def m5_seguridad():
         print(f"        {servicio:<20}{donde:<18}{por_que}")
 
 
+# ================================================================== Módulo 6 ===
+def m6_distribuidos():
+    from modulo6_distribuidos import latidos, mapreduce, quorum
+    from modulo6_distribuidos.rpc import demostrar
+    from modulo6_distribuidos.sedes import CENTRAL, SEDES
+
+    def seccion(n, titulo):
+        print(f"\n  [{n}] {titulo}")
+
+    print(f"  La cadena tiene tres sedes: {', '.join(SEDES)}.")
+    print(f"  {CENTRAL} es la central: guarda el catalogo y responde a las otras.")
+
+    # --- 1. RPC --------------------------------------------------------------
+    seccion(1, "RPC: Callao le pregunta a la central")
+    print(f"      {'Llamada':<36}{'Como termino':<22}Respuesta")
+    for paso in demostrar():
+        print(f"      {paso['paso']:<36}{paso['tipo']:<22}{str(paso['valor'])[:40]}")
+    print("\n      Las tres primeras se parecen, pero no son lo mismo: en las dos")
+    print("      de error la central CONTESTO, y en la ultima no contesto nadie.")
+    print("      Ahi esta el problema: no se sabe si el pedido llego o no, asi")
+    print("      que reintentar podria duplicar la reserva.")
+
+    # --- 2. latidos ----------------------------------------------------------
+    seccion(2, "Latidos: cuando dar por caida a una sede")
+    print("      Callao deja de latir en t=20 (se apago de verdad).")
+    print("      Surco tiene un bache de red de 5 s y sigue vivo.\n")
+    print(f"      {'Timeout':<10}{'Callao caido en':<20}{'Surco'}")
+    for fila in latidos.tabla():
+        alarma = (f"FALSA ALARMA en t={fila['surco_falsa_alarma']}"
+                  if fila["surco_falsa_alarma"] is not None else "sin falsas alarmas")
+        print(f"      {str(fila['timeout']) + ' s':<10}"
+              f"{'t=' + str(fila['callao_caido_en']):<20}{alarma}")
+    print("\n      No hay valor correcto: detectar antes cuesta equivocarse mas.")
+
+    # --- 3. quorum -----------------------------------------------------------
+    seccion(3, f"Quorum: la tarifa copiada en N={quorum.N} servidores")
+    print(f"      {'W':<4}{'R':<5}{'R+W>N':<9}{'Lecturas viejas':<22}"
+          f"{'Caidas que tolera':<22}")
+    for fila in quorum.tabla():
+        viejas = (f"{fila['lecturas_viejas']}/{fila['total']}"
+                  f" ({fila['porcentaje_viejas']:.0f}%)")
+        caidas = (f"{fila['tolera_caidas_escritura']} escribiendo, "
+                  f"{fila['tolera_caidas_lectura']} leyendo")
+        marca = "SI" if fila["regla"] else "no"
+        print(f"      {fila['W']:<4}{fila['R']:<5}{marca:<9}{viejas:<22}{caidas:<22}")
+    r = quorum.recomendacion()
+    print("\n      En cuanto R+W>N se cumple, las lecturas viejas caen a cero.")
+    print(f"      Para el hotel: {r['eleccion']}.")
+    print("      3 + 3 > 5, asi que ninguna sede ve el precio viejo, y aguanta")
+    print("      2 servidores caidos tanto al escribir como al leer.")
+
+    # --- 4. MapReduce --------------------------------------------------------
+    seccion(4, "MapReduce: el cierre de caja de las tres sedes")
+    d = mapreduce.ejecutar()
+    print("      MAP - cada sede procesa lo suyo, sin mandar nada:")
+    for sede, noches in d["noches_por_sede"].items():
+        print(f"        {sede:<14}{d['pares_por_sede'][sede]} ventas, {noches} noches")
+    print("\n      SHUFFLE - los pares se agrupan por tipo de habitacion:")
+    for tipo, valores in d["grupos"].items():
+        print(f"        {tipo:<14}{valores}")
+    print("\n      REDUCE - una cifra por tipo:")
+    for tipo, total in d["totales"].items():
+        print(f"        {tipo:<14}{total} noches")
+    print(f"\n      Total de la cadena: {d['total_cadena']} noches")
+    print("      Por la red solo viajaron los pares ya resumidos, no las ventas.")
+
+
 # ================================================================= gráficos ===
 def graficos():
     from analisis import graficos as g
@@ -344,6 +411,7 @@ OPCIONES = [
     ("Módulo 3 · Memoria: asignación contigua, MMU y reemplazo", m3_memoria, False),
     ("Módulo 4 · E/S y archivos: DMA, búfer, spooling y permisos", m4_es_archivos, False),
     ("Módulo 5 · Seguridad: contraseñas, control de acceso, cifrado y firewall", m5_seguridad, False),
+    ("Módulo 6 · Distribuidos: RPC, latidos, quórum y MapReduce", m6_distribuidos, False),
     ("Gráficos de todos los módulos", graficos, False),
     ("Pruebas automáticas (pytest)", pruebas, False),
 ]
