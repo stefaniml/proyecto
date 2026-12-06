@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 
-from modulo6_distribuidos import latidos, mapreduce, quorum
+from modulo6_distribuidos import latidos, mapreduce, orquestacion, quorum, sedes
 from modulo6_distribuidos.rpc import CentralDeReservas, ServidorCentral, llamar
 from modulo6_distribuidos.sedes import CATALOGO
 
@@ -144,3 +144,38 @@ def test_cada_sede_mapea_solo_lo_suyo():
 def test_si_una_sede_no_vendio_nada_el_resto_sigue_sumando():
     d = mapreduce.ejecutar({"Callao": [], "Surco": [("doble", 2)]})
     assert d["totales"] == {"doble": 2}
+
+
+# ====================== ORQUESTACIÓN: EL DEPLOYMENT ========================
+def test_el_manifiesto_declara_una_replica_por_sede():
+    assert orquestacion.pods_en_pie() == len(sedes.SEDES) == 3
+
+
+def test_el_yaml_se_vuelve_a_leer_igual_que_el_manifiesto():
+    valido = orquestacion.es_yaml_valido()
+    if valido is None:
+        pytest.skip("PyYAML no esta instalado")
+    assert valido is True
+
+
+def test_el_yaml_declara_kind_deployment():
+    texto = orquestacion.yaml_texto()
+    assert texto.startswith("apiVersion: apps/v1")
+    assert "kind: Deployment" in texto
+
+
+@pytest.mark.parametrize("n", [1, 6, 10])
+def test_la_orden_de_escalado_lleva_el_nombre_y_el_numero(n):
+    orden = orquestacion.escalar_a(n)
+    assert orden == f"kubectl scale deployment reservas --replicas={n}"
+
+
+def test_las_cuatro_preguntas_de_la_practica_tienen_respuesta():
+    r = orquestacion.respuestas()
+    assert len(r) == 4
+    assert all(pregunta and respuesta for pregunta, respuesta in r)
+
+
+def test_los_limites_son_por_contenedor_y_estan_en_el_yaml():
+    for valor in orquestacion.LIMITES.values():
+        assert valor in orquestacion.yaml_texto()

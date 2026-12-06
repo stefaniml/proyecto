@@ -12,6 +12,7 @@ Para añadir un módulo: escribir su función y agregar una línea en OPCIONES
 (o en la lista de su submenú, como MODULO1).
 """
 import os
+import textwrap
 import shutil
 import subprocess
 import sys
@@ -317,7 +318,7 @@ def m5_seguridad():
 
 # ================================================================== Módulo 6 ===
 def m6_distribuidos():
-    from modulo6_distribuidos import latidos, mapreduce, quorum
+    from modulo6_distribuidos import latidos, mapreduce, orquestacion, quorum
     from modulo6_distribuidos.rpc import demostrar
     from modulo6_distribuidos.sedes import CENTRAL, SEDES
 
@@ -380,6 +381,19 @@ def m6_distribuidos():
         print(f"        {tipo:<14}{total} noches")
     print(f"\n      Total de la cadena: {d['total_cadena']} noches")
     print("      Por la red solo viajaron los pares ya resumidos, no las ventas.")
+
+    # --- 5. orquestacion: el despliegue del servicio de reservas ------------
+    seccion(5, "Orquestacion: tres copias del servicio de reservas")
+    print("      reservas.yaml (analisis; no se despliega, no hay cluster):")
+    for linea in orquestacion.yaml_texto().splitlines():
+        print(f"        {linea}")
+    valido = orquestacion.es_yaml_valido()
+    print(f"\n      YAML valido: {'si' if valido else 'no comprobado (falta PyYAML)'}")
+    print("\n      Analisis del manifiesto:")
+    for pregunta, respuesta in orquestacion.respuestas():
+        print(f"        {pregunta}:")
+        for trozo in textwrap.wrap(respuesta, 86):
+            print(f"          {trozo}")
 
 
 # ================================================================= gráficos ===

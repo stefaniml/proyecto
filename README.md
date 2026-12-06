@@ -34,7 +34,7 @@ python3 main.py         Linux / WSL
 3. Módulo 3 · Memoria: asignación contigua, MMU y reemplazo
 4. Módulo 4 · E/S y archivos: DMA, búfer, spooling y permisos
 5. Módulo 5 · Seguridad: contraseñas, control de acceso, cifrado y firewall
-6. Módulo 6 · Distribuidos: RPC, latidos, quórum y MapReduce
+6. Módulo 6 · Distribuidos: RPC, latidos, quórum, MapReduce y orquestación
 7. Gráficos de todos los módulos
 8. Pruebas automáticas (pytest)
 0. Salir
@@ -141,6 +141,15 @@ cuanto se cumple, las lecturas viejas caen a cero.
 **MapReduce.** Cada sede procesa sus propias ventas donde están y solo manda
 los pares ya resumidos. Mover el cálculo cuesta menos que mover los datos.
 
+**Orquestación.** El servicio de reservas se declara en un Deployment con
+tres réplicas, una por sede. Un manifiesto no describe pasos, describe el
+estado deseado: si un pod muere o cae el nodo donde corría, el orquestador
+levanta otro hasta volver a tres, y `kubectl scale deployment reservas
+--replicas=6` cambia ese número sin tocar el archivo. Es análisis, no
+despliegue: el entorno del curso no tiene clúster, así que el programa solo
+comprueba que el YAML es válido y responde las cuatro preguntas de la
+práctica.
+
 ## Pruebas
 
 Opción **8** del menú, o desde la terminal:
@@ -153,7 +162,7 @@ python -m pytest tests -v
 |---|---|
 | `tests/test_modulo1.py` | Planificación: los promedios de la jornada corta coinciden con los calculados a mano; SJF tiene la menor espera y Round Robin la menor respuesta; no se pierde ninguna solicitud; las métricas se reconstruyen desde la bitácora. Hilos: con hilos las tareas van a la vez. Procesos: un hijo por solicitud, cada uno con su PID y atendidos en paralelo (solo en Linux/WSL; en Windows aparece como *skipped*). |
 | `tests/test_modulo2.py` | Sin mutex la misma habitación se entrega más de una vez; con mutex, exactamente una. El armario no pierde ni duplica sábanas y nunca pasa de su capacidad. Sin orden hay interbloqueo; con asignación asimétrica, 20 rondas seguidas sin bloqueo. |
-| `tests/test_modulo6.py` | RPC: una llamada remota devuelve lo mismo que la local y falla de tres maneras distintas (aplicación, protocolo, red). Latidos: con timeout 4 s se declara caída una sede que seguía viva; con 6 y 8, no. Quórum: R+W>N coincide exactamente con tener cero lecturas viejas. MapReduce: el total no depende del orden de las sedes. |
+| `tests/test_modulo6.py` | RPC: una llamada remota devuelve lo mismo que la local y falla de tres maneras distintas (aplicación, protocolo, red). Latidos: con timeout 4 s se declara caída una sede que seguía viva; con 6 y 8, no. Quórum: R+W>N coincide exactamente con tener cero lecturas viejas. MapReduce: el total no depende del orden de las sedes. Orquestación: el YAML se relee igual que el manifiesto y la orden de escalado lleva el nombre y el número. |
 | `tests/test_modulo5.py` | Sin sal dos usuarios con la misma clave se delatan; con sal, no, y la contraseña no queda guardada. Tres fallos seguidos bloquean la cuenta. Autenticar no es autorizar: se entra y aun así no se puede. RBAC: cambiar de puesto cambia los permisos. Cifrado: la clave equivocada y el archivo alterado se detectan. Firewall: gana la primera regla que coincide y lo no listado cae en la política. |
 | `tests/test_modulo4.py` | E/S: sondeo, interrupciones y DMA cuestan los microsegundos de la práctica, y el DMA no depende del tamaño. Doble búfer: 136 ms sin búfer y 101 ms con él, y el cuello de botella cambia de lado. Spooling: sin cola ninguna boleta sale entera, con cola salen las tres. Permisos: la matriz del hotel da los modos 640, 660 y 400. Archivador: lecturas por método, fragmentación interna y externa, y la cadena FAT. |
 | `tests/test_modulo3.py` | La MMU traduce tres direcciones calculadas a mano; una página fuera de la tabla es un fallo de página. Fragmentación externa: sobra sitio pero el grupo no entra. FIFO, LRU y Óptimo dan los fallos contados a mano, y Óptimo ≤ LRU ≤ FIFO. |
@@ -181,6 +190,7 @@ modulo2_sincronizacion/     Módulo 2 — registro, limpieza, interbloqueo
 modulo3_memoria/            Módulo 3 — contigua/ y paginacion/
 modulo6_distribuidos/       Módulo 6 — las tres sedes de la cadena
   sedes.py                  catálogo y ventas de Miraflores, Callao y Surco
+  orquestacion.py           el Deployment del servicio de reservas (análisis)
   rpc.py                    servidor XML-RPC de la central y sus clientes
   latidos.py                detección de caídas por timeout
   quorum.py                 réplicas, W, R y la regla R+W>N
