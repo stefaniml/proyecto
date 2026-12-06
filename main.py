@@ -136,7 +136,7 @@ def m3_memoria():
 # ================================================================== Módulo 4 ===
 def m4_es_archivos():
     from modulo4_es_archivos.archivos import asignacion, permisos
-    from modulo4_es_archivos.es import ascensor, buffer, dispositivos
+    from modulo4_es_archivos.es import buffer, dispositivos
     from modulo4_es_archivos.es.spooling import Impresora
 
     def seccion(n, titulo):
@@ -154,20 +154,8 @@ def m4_es_archivos():
     print("\n      El aparato tarda lo mismo en los tres casos. Lo que cambia es")
     print("      cuanto mostrador se gasta en atenderlo.")
 
-    # --- 2. el montacargas del archivo: en que orden atender la cola --------
-    seccion(2, "El montacargas del archivo: en que orden atender los pedidos")
-    print(f"      Montacargas en el nivel {ascensor.INICIO}. Cola: "
-          + ", ".join(str(x) for x in ascensor.COLA))
-    print(f"      {'Metodo':<10}{'Niveles':>9}{'vs FCFS':>10}   Ultimo en ser atendido")
-    for d in ascensor.tabla():
-        print(f"      {d['nombre']:<10}{d['recorrido']:>9}{d['ahorro']:>9.1f}%"
-              f"   pedido {d['ultimo_en_ser_atendido']} (espera {d['espera_maxima']})")
-    print("\n      SSTF es el que menos recorre, pero deja el pedido 183 para el")
-    print("      final: la misma inanicion que SJF en la planificacion de CPU.")
-    print("      C-SCAN recorre mas y a cambio todos los niveles esperan igual.")
-
-    # --- 3. la impresora de boletas: sin bufer y con doble bufer -------------
-    seccion(3, "La impresora de boletas: imprimir y revisar a la vez")
+    # --- 2. la impresora de boletas: sin bufer y con doble bufer -------------
+    seccion(2, "La impresora de boletas: imprimir y revisar a la vez")
     print(f"      {'Escenario':<30}{'Sin bufer':>11}{'Doble bufer':>13}{'Ahorro':>9}")
     for lectura, proceso in ((12, 5), (5, 12)):
         d = buffer.comparar(8, lectura, proceso)
@@ -178,8 +166,8 @@ def m4_es_archivos():
     print("\n      El bufer no hace mas rapida a la impresora: evita que el")
     print("      mostrador se quede parado esperandola.")
 
-    # --- 4. spooling: tres recepcionistas y una sola impresora ---------------
-    seccion(4, "Spooling: tres boletas a la vez en una sola impresora")
+    # --- 3. spooling: tres recepcionistas y una sola impresora ---------------
+    seccion(3, "Spooling: tres boletas a la vez en una sola impresora")
     for con_cola, como in ((False, "Sin cola: los tres escriben directo"),
                            (True, "Con cola: dejan el trabajo en la bandeja")):
         impresora = Impresora(con_cola)
@@ -191,8 +179,8 @@ def m4_es_archivos():
             for linea in impresora.ticket():
                 print(f"          {linea}")
 
-    # --- 5. permisos del hotel ----------------------------------------------
-    seccion(5, "Quien puede tocar que: matriz de acceso y modo de Linux")
+    # --- 4. permisos del hotel ----------------------------------------------
+    seccion(4, "Quien puede tocar que: matriz de acceso y modo de Linux")
     print(f"      {'Archivo':<16}{'Modo':>6}   "
           + "".join(f"{rol:<18}" for rol in permisos.ROLES))
     print(f"      {'':<16}{'':>6}   " + "".join(f"{'leer/escribir':<18}"
@@ -203,8 +191,8 @@ def m4_es_archivos():
     print("\n      Por columna es la ACL; por fila, las capacidades del rol.")
     print(f"      Llavero de recepcion: {permisos.capacidades('recepcionista')}")
 
-    # --- 6. el archivador del sotano ----------------------------------------
-    seccion(6, "El archivador: contigua, enlazada e indexada")
+    # --- 5. el archivador del sotano ----------------------------------------
+    seccion(5, "El archivador: contigua, enlazada e indexada")
     print("      Gavetas que hay que abrir para llegar a la parte k:")
     print(f"      {'Metodo':<12}" + "".join(f"{'k=' + str(k):>7}" for k in (1, 3, 5)))
     for metodo in asignacion.METODOS:

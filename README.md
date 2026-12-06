@@ -32,7 +32,7 @@ python3 main.py         Linux / WSL
       0. Volver al menú principal
 2. Módulo 2 · Sincronización: mutex, productor-consumidor, interbloqueo
 3. Módulo 3 · Memoria: asignación contigua, MMU y reemplazo
-4. Módulo 4 · E/S y archivos: DMA, montacargas, búfer, spooling y permisos
+4. Módulo 4 · E/S y archivos: DMA, búfer, spooling y permisos
 5. Módulo 5 · Seguridad: contraseñas, control de acceso, cifrado y firewall
 6. Módulo 6 · Distribuidos: RPC, latidos, quórum y MapReduce
 7. Gráficos de todos los módulos
@@ -67,11 +67,6 @@ sino cuánto mostrador se gasta en atenderlo. Para 4 096 bytes:
 
 El DMA cuesta lo mismo con 4 KB que con 64 KB: solo se prepara una vez y avisa
 al final.
-
-**Planificación de E/S.** Montacargas en el nivel 53 y ocho pedidos en cola:
-FCFS recorre 640 niveles, SSTF 236 (−63,1 %), SCAN 331 y C-SCAN 382. SSTF es el
-que menos recorre y a cambio posterga el pedido 183 hasta el final: la misma
-inanición que SJF en la planificación de CPU.
 
 **Búfer y spooling.** Con 8 boletas, imprimir 12 ms y revisar 5 ms: 136 ms sin
 búfer y 101 ms con doble búfer. El búfer no acelera la impresora, evita que el
@@ -160,7 +155,7 @@ python -m pytest tests -v
 | `tests/test_modulo2.py` | Sin mutex la misma habitación se entrega más de una vez; con mutex, exactamente una. El armario no pierde ni duplica sábanas y nunca pasa de su capacidad. Sin orden hay interbloqueo; con asignación asimétrica, 20 rondas seguidas sin bloqueo. |
 | `tests/test_modulo6.py` | RPC: una llamada remota devuelve lo mismo que la local y falla de tres maneras distintas (aplicación, protocolo, red). Latidos: con timeout 4 s se declara caída una sede que seguía viva; con 6 y 8, no. Quórum: R+W>N coincide exactamente con tener cero lecturas viejas. MapReduce: el total no depende del orden de las sedes. |
 | `tests/test_modulo5.py` | Sin sal dos usuarios con la misma clave se delatan; con sal, no, y la contraseña no queda guardada. Tres fallos seguidos bloquean la cuenta. Autenticar no es autorizar: se entra y aun así no se puede. RBAC: cambiar de puesto cambia los permisos. Cifrado: la clave equivocada y el archivo alterado se detectan. Firewall: gana la primera regla que coincide y lo no listado cae en la política. |
-| `tests/test_modulo4.py` | E/S: sondeo, interrupciones y DMA cuestan los microsegundos de la práctica, y el DMA no depende del tamaño. Montacargas: FCFS recorre 640 niveles, SSTF 236 (−63,1 %), SCAN 331 y C-SCAN 382, y SSTF deja el pedido 183 para el final. Doble búfer: 136 ms sin búfer y 101 ms con él, y el cuello de botella cambia de lado. Spooling: sin cola ninguna boleta sale entera, con cola salen las tres. Permisos: la matriz del hotel da los modos 640, 660 y 400. Archivador: lecturas por método, fragmentación interna y externa, y la cadena FAT. |
+| `tests/test_modulo4.py` | E/S: sondeo, interrupciones y DMA cuestan los microsegundos de la práctica, y el DMA no depende del tamaño. Doble búfer: 136 ms sin búfer y 101 ms con él, y el cuello de botella cambia de lado. Spooling: sin cola ninguna boleta sale entera, con cola salen las tres. Permisos: la matriz del hotel da los modos 640, 660 y 400. Archivador: lecturas por método, fragmentación interna y externa, y la cadena FAT. |
 | `tests/test_modulo3.py` | La MMU traduce tres direcciones calculadas a mano; una página fuera de la tabla es un fallo de página. Fragmentación externa: sobra sitio pero el grupo no entra. FIFO, LRU y Óptimo dan los fallos contados a mano, y Óptimo ≤ LRU ≤ FIFO. |
 
 ## Estructura
@@ -199,7 +194,6 @@ modulo5_seguridad/          Módulo 5 — seguridad y control de acceso
   virtualizacion.py         máquina virtual contra contenedor (semana 12)
 modulo4_es_archivos/        Módulo 4 — es/ y archivos/
   es/dispositivos.py        sondeo, interrupciones y DMA: coste de CPU
-  es/ascensor.py            FCFS, SSTF, SCAN y C-SCAN sobre la cola de pedidos
   es/buffer.py              sin búfer contra doble búfer
   es/spooling.py            cola de impresión con hilos
   archivos/permisos.py      matriz de acceso, ACL, capacidades y modo octal
