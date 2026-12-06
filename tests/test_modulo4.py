@@ -178,7 +178,7 @@ def test_capacidad_del_indice_y_de_la_fat():
 
 
 # ===================== PLANIFICACIÓN DE E/S: EL MONTACARGAS =================
-# Recorridos calculados a mano sobre el ejemplo canónico de Silberschatz:
+# Recorridos calculados a mano sobre la cola de la práctica dirigida:
 # montacargas en el nivel 53 y pedidos 98, 183, 37, 122, 14, 124, 65, 67.
 RECORRIDO_A_MANO = {"fcfs": 640, "sstf": 236, "scan": 331, "cscan": 382}
 
