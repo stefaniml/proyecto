@@ -32,9 +32,9 @@ TRADUCCIONES = [
     (     0, 0,     0, 5, 20_480),   # 5 x 4096 +    0
 ]
 
-SECUENCIA = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2]
+SECUENCIA = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1]
 MARCOS = 3
-FALLOS_A_MANO = {"fifo": 10, "lru": 9, "optimo": 7}
+FALLOS_A_MANO = {"fifo": 15, "lru": 12, "optimo": 9}
 
 
 # ======================================== 1. traducción de direcciones ===

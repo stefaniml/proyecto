@@ -124,7 +124,9 @@ def m3_memoria():
     print(f"\n  MMU: dirección virtual 5000 con tabla {{0: 2, 1: 5}} -> física "
           f"{mmu.traducir(5000, {0: 2, 1: 5})}")
 
-    secuencia, marcos = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2], 3
+    # La cadena de referencias de la semana 7, tal como se ve en clase.
+    secuencia = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1]
+    marcos = 3
     print(f"\n  Reemplazo de páginas con {marcos} marcos, secuencia {secuencia}:")
     for nombre in ("fifo", "lru", "optimo"):
         fallos = getattr(AlgoritmosReemplazo, nombre)(secuencia, marcos)
