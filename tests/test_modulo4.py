@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 from modulo4_es_archivos.archivos import asignacion, permisos
-from modulo4_es_archivos.es import buffer, dispositivos
+from modulo4_es_archivos.es import ascensor, buffer, dispositivos
 from modulo4_es_archivos.es.spooling import Impresora
 
 # --- valores de control de la práctica de la semana 9 --------------------
@@ -175,3 +175,50 @@ def test_capacidad_del_indice_y_de_la_fat():
     assert asignacion.punteros_por_bloque() == 1024
     assert asignacion.tamano_maximo_indexado() == 4 * 1024 * 1024
     assert asignacion.entradas_fat(8 * 1024**3) == (2_097_152, 8_388_608)
+
+
+# ===================== PLANIFICACIÓN DE E/S: EL MONTACARGAS =================
+# Recorridos calculados a mano sobre la cola de la práctica dirigida:
+# montacargas en el nivel 53 y pedidos 98, 183, 37, 122, 14, 124, 65, 67.
+RECORRIDO_A_MANO = {"fcfs": 640, "sstf": 236, "scan": 331, "cscan": 382}
+
+
+@pytest.mark.parametrize("metodo, esperado", sorted(RECORRIDO_A_MANO.items()))
+def test_recorrido_coincide_con_el_calculo_a_mano(metodo, esperado):
+    assert ascensor.planificar(metodo)["recorrido"] == esperado
+
+
+@pytest.mark.parametrize("metodo", ascensor.METODOS)
+def test_ningun_metodo_deja_pedidos_sin_atender(metodo):
+    assert ascensor.planificar(metodo)["atendidos"] == len(ascensor.COLA)
+
+
+def test_sstf_recorre_menos_que_fcfs():
+    assert (ascensor.planificar("sstf")["recorrido"]
+            < ascensor.planificar("fcfs")["recorrido"])
+
+
+def test_sstf_deja_para_el_final_el_pedido_mas_lejano():
+    # el 183 está en el extremo opuesto: SSTF lo posterga hasta el final
+    assert ascensor.planificar("sstf")["ultimo_en_ser_atendido"] == 183
+
+
+def test_cscan_recorre_mas_que_scan_porque_vuelve_en_vacio():
+    assert (ascensor.planificar("cscan")["recorrido"]
+            > ascensor.planificar("scan")["recorrido"])
+
+
+def test_scan_toca_el_extremo_de_la_torre():
+    assert ascensor.MAXIMO in ascensor.planificar("scan")["paradas"]
+
+
+def test_metodo_desconocido_avisa():
+    with pytest.raises(ValueError):
+        ascensor.planificar("ascensor_magico")
+
+
+def test_la_tabla_trae_los_cuatro_metodos_con_su_ahorro():
+    filas = ascensor.tabla()
+    assert [f["metodo"] for f in filas] == list(ascensor.METODOS)
+    assert filas[0]["ahorro"] == 0.0            # FCFS es la referencia
+    assert filas[1]["ahorro"] == pytest.approx(63.1)
