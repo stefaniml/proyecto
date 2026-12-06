@@ -1,4 +1,4 @@
-"""Módulo 4 · Semana 9 — Planificación de E/S: el montacargas del archivo.
+"""Módulo 4 · Complemento — Planificación de E/S: el montacargas del archivo.
 
 El sótano del hotel guarda los expedientes en una torre de 200 niveles y un
 montacargas los va a buscar. Mover el montacargas es lo caro: subir o bajar
@@ -21,8 +21,11 @@ La pregunta es en qué ORDEN atender los pedidos que están en la cola:
           SIN atender y empieza otra vez. Recorre más que SCAN, pero todos
           los niveles esperan lo mismo: es el más equitativo de los cuatro.
 
-Los datos son los de la práctica dirigida: montacargas en el nivel 53 y ocho
-pedidos en la cola.
+Este bloque NO corresponde a ninguna sesión del curso: las semanas 9 y 10
+cubren sondeo/interrupciones/DMA, búfer, spooling y sistemas de archivos. La
+planificación del brazo del disco es el otro gran problema de E/S y se añade
+aquí para completar el módulo. Los datos son el ejemplo canónico de
+Silberschatz et al. (2018): cabezal en 53 y ocho solicitudes.
 """
 
 NIVELES = 200                  # la torre va del nivel 0 al 199
