@@ -133,6 +133,20 @@ def m3_memoria():
         fallos = getattr(AlgoritmosReemplazo, nombre)(secuencia, marcos)
         print(f"    {nombre.upper():<7} {fallos} fallos de página")
 
+    # --- la anomalia de Belady: mas marcos y mas fallos ---------------------
+    belady = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5]
+    print("\n  La anomalia de Belady, con la cadena clasica "
+          f"{belady}:")
+    print(f"      {'Marcos':<9}{'FIFO':>7}{'LRU':>7}{'Optimo':>8}")
+    for m in range(1, 6):
+        f = [getattr(AlgoritmosReemplazo, n)(belady, m)
+             for n in ("fifo", "lru", "optimo")]
+        aviso = "  <- mas marcos y mas fallos" if m == 4 else ""
+        print(f"      {m:<9}{f[0]:>7}{f[1]:>7}{f[2]:>8}{aviso}")
+    print("      FIFO empeora al pasar de 3 a 4 marcos; LRU y Optimo no,")
+    print("      porque son algoritmos de pila.")
+
+
 
 # ================================================================== Módulo 4 ===
 def m4_es_archivos():
