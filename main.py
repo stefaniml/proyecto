@@ -267,7 +267,7 @@ def m4_es_archivos():
         print(f"\n  [{n}] {titulo}")
 
     # --- 1. el verificador de tarjetas: sondeo, interrupciones y DMA ---------
-    seccion(1, "El POS del banco: tres maneras de esperar un aparato lento")
+    seccion(1, "El verificador de tarjetas: tres maneras de esperar un aparato lento")
     print(f"      {'Método':<20}{'CPU (us)':>12}{'% del total':>13}{'Avisos':>9}")
     for n in (4096, 65536):
         print(f"      -- transferencia de {n} bytes "
