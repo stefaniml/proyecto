@@ -142,6 +142,7 @@ def m2_sincronizacion():
     # SE REPITE: sin proteccion el resultado NO es el mismo en cada ejecucion,
     # y esa variabilidad es justamente lo que hace dificil cazar estos fallos.
     VECES = 20
+    print(f"      (cada escenario se repite {VECES} veces)")
     carrera = {}
     for usar_mutex in (False, True):
         corridas = [RegistroHotel(usar_mutex).simular(5) for _ in range(VECES)]
@@ -168,16 +169,19 @@ def m2_sincronizacion():
     # --- 3. interbloqueo y cómo se previene ----------------------------------
     print("\n  [3] Interbloqueo · 5 huéspedes en círculo, cada uno necesita 2 llaves")
     pasillo = {}
+    VECES_PASILLO = 10      # cada corrida bloqueada espera su tiempo de espera
+    print(f"      (cada escenario se repite {VECES_PASILLO} veces; "
+          f"la versión bloqueada tarda unos segundos)")
     for con_orden, como in ((False, "Todos: izquierda y luego derecha"),
                             (True, "El último empieza por la derecha")):
         corridas = [PasilloDeLlaves(huespedes=5).simular(con_orden)
-                    for _ in range(VECES)]
+                    for _ in range(VECES_PASILLO)]
         ent = sorted(c["entraron"] for c in corridas)
         pasillo[con_orden] = {"min": ent[0], "max": ent[-1],
                               "completas": sum(1 for e in ent if e == 5)}
         rango = f"{ent[0]}" if ent[0] == ent[-1] else f"{ent[0]} a {ent[-1]}"
         print(f"      {como:<34}entraron {rango} de 5"
-              f"   ({pasillo[con_orden]['completas']} de {VECES} sin bloqueo)")
+              f"   ({pasillo[con_orden]['completas']} de {VECES_PASILLO} sin bloqueo)")
 
     resumen(
         ("Habitación 302 sin mutex / con mutex",
@@ -192,7 +196,7 @@ def m2_sincronizacion():
          f"siempre 5 de 5"),
         ("Lo que varía y lo que no",
          f"sin protección el resultado cambia entre ejecuciones; "
-         f"con protección fue idéntico las {VECES} veces"),
+         f"con protección fue idéntico todas las veces"),
     )
     print("  Proteger el recurso no mejora el rendimiento: evita un resultado incorrecto,")
     print("  y que el fallo no salga siempre es lo que lo hace difícil de cazar.")
@@ -553,10 +557,12 @@ def m6_distribuidos():
     lat = {f["timeout"]: f for f in latidos.tabla()}
     mr = mapreduce.ejecutar()
     resumen(
-        ("Quórum que cumple R + W > N",
-         f"W=3, R=3: {q[(3, 3)]['porcentaje_viejas']:.0f} % de lecturas viejas"),
-        ("Quórum que lo incumple por uno",
-         f"W=3, R=2: {q[(3, 2)]['porcentaje_viejas']:.0f} % de lecturas viejas"),
+        ("Quórum que cumple la regla",
+         f"W=3 y R=3 sobre N=5: como 3+3 > 5, {q[(3, 3)]['porcentaje_viejas']:.0f} % "
+         f"de lecturas con el precio viejo"),
+        ("Quórum que se queda a un servidor",
+         f"W=3 y R=2: 3+2 = 5, no supera a N=5, y ya aparece un "
+         f"{q[(3, 2)]['porcentaje_viejas']:.0f} % de lecturas con el precio viejo"),
         ("Detección de caídas",
          f"con {4} s se detecta en {lat[4]['callao_caido_en']} s pero hay falsa alarma; "
          f"con 8 s se tarda {lat[8]['callao_caido_en']} s y no la hay"),
