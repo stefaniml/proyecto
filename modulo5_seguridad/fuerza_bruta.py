@@ -17,8 +17,8 @@ dirigida de la semana 11: un valor didáctico, no medido.
 VELOCIDAD = 10 ** 9        # intentos por segundo (supuesto)
 
 ALFABETOS = {
-    "minusculas": 26,
-    "letras y digitos": 62,
+    "minúsculas": 26,
+    "letras y dígitos": 62,
     "imprimibles": 95,
 }
 
@@ -37,26 +37,32 @@ def segundos_peor_caso(alfabeto: int, longitud: int,
     return combinaciones(alfabeto, longitud) / velocidad
 
 
+
+def _dec(x):
+    """Un decimal, con coma a la española."""
+    return f"{x:.1f}".replace(".", ",")
+
+
 def en_palabras(segundos: float) -> str:
     """El tiempo en la unidad que se entienda."""
     if segundos < 1:
-        return f"{segundos * 1000:.1f} ms"
+        return _dec(segundos * 1000) + " ms"
     if segundos < SEGUNDOS["minuto"]:
-        return f"{segundos:.1f} s"
+        return _dec(segundos) + " s"
     if segundos < SEGUNDOS["hora"]:
-        return f"{segundos / SEGUNDOS['minuto']:.1f} minutos"
+        return _dec(segundos / SEGUNDOS['minuto']) + " minutos"
     if segundos < SEGUNDOS["dia"]:
-        return f"{segundos / SEGUNDOS['hora']:.1f} horas"
+        return _dec(segundos / SEGUNDOS['hora']) + " horas"
     if segundos < SEGUNDOS["ano"]:
-        return f"{segundos / SEGUNDOS['dia']:.1f} dias"
-    return f"{segundos / SEGUNDOS['ano']:,.0f} anos"
+        return _dec(segundos / SEGUNDOS['dia']) + " días"
+    return f"{segundos / SEGUNDOS['ano']:,.0f}".replace(',', ' ') + " años"
 
 
 def tabla(casos=None) -> list:
     """La tabla de la práctica: longitud, alfabeto, combinaciones y tiempo."""
-    casos = casos or [(8, "minusculas"), (8, "letras y digitos"),
-                      (8, "imprimibles"), (12, "minusculas"),
-                      (12, "letras y digitos")]
+    casos = casos or [(8, "minúsculas"), (8, "letras y dígitos"),
+                      (8, "imprimibles"), (12, "minúsculas"),
+                      (12, "letras y dígitos")]
     filas = []
     for longitud, nombre in casos:
         alfabeto = ALFABETOS[nombre]

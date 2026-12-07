@@ -5,13 +5,13 @@
   ],
   "checkin": [
     "verificar tarjeta",
-    "asignar habitacion",
+    "asignar habitación",
     "emitir boleta"
   ],
   "grupo": [
     "verificar convenio",
-    "asignar bloque de habitaciones",
-    "cargar datos de 12 huespedes",
+    "asignar bloque de habitaciónes",
+    "cargar datos de 12 huéspedes",
     "emitir boletas",
     "avisar a housekeeping"
   ]

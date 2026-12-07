@@ -68,6 +68,6 @@ def recomendacion() -> dict:
     """Para el hotel: el precio tiene que ser igual en todas las sedes."""
     return {
         "eleccion": "W=3, R=3",
-        "por_que": ("3 + 3 > 5, asi que una sede nunca ve el precio viejo, y "
+        "por_que": ("3 + 3 > 5, así que una sede nunca ve el precio viejo, y "
                     "aguanta 2 servidores caidos tanto al escribir como al leer"),
     }

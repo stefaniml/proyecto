@@ -81,7 +81,7 @@ def resumen(texto: str) -> str:
     return hashlib.sha256(texto.encode()).hexdigest()
 
 
-def demostrar(texto: str = "Tarifa de convenio Corporacion Andina: S/ 180 la noche",
+def demostrar(texto: str = "Tarifa de convenio Corporación Andina: S/ 180 la noche",
               contrasena: str = "clave-del-gerente") -> dict:
     """Las cuatro pruebas de la práctica, en orden."""
     sobre = cifrar(texto, contrasena)

@@ -43,7 +43,7 @@ def evaluar(protocolo: str, puerto: int, reglas=None, politica=None) -> dict:
                     "motivo": f"regla {numero}: {proto}/{pto} -> {decision}"}
     # NINGUNA COINCIDIÓ: decide la política por defecto
     return {"decision": politica, "regla": None,
-            "motivo": f"ninguna regla coincide -> politica {politica}"}
+            "motivo": f"ninguna regla coincide -> política {politica}"}
 
 
 def probar(paquetes=None, reglas=None, politica=None) -> list:

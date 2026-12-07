@@ -23,20 +23,20 @@ no son medidas de un equipo concreto.
 """
 
 COMPARACION = [
-    ("Que se aisla", "el hardware completo", "los procesos y sus archivos"),
-    ("Sistema operativo", "uno completo por maquina", "comparten el del anfitrion"),
+    ("Qué se aísla", "el hardware completo", "los procesos y sus archivos"),
+    ("Sistema operativo", "uno completo por máquina", "comparten el del anfitrión"),
     ("Arranque", "minutos", "segundos"),
-    ("Tamano tipico", "gigabytes", "megabytes"),
-    ("Aislamiento", "fuerte: kernels separados", "mas fino: un solo kernel"),
-    ("Cuantos caben", "decenas por servidor", "cientos por servidor"),
-    ("Cuando conviene", "sistemas distintos o datos sensibles",
-     "desplegar seguido y escalar rapido"),
+    ("Tamaño típico", "gigabytes", "megabytes"),
+    ("Aislamiento", "fuerte: kernels separados", "más fino: un solo kernel"),
+    ("Cuántos caben", "decenas por servidor", "cientos por servidor"),
+    ("Cuándo conviene", "sistemas distintos o datos sensibles",
+     "desplegar seguido y escalar rápido"),
 ]
 
 RECOMENDACION = {
     "web de reservas": ("contenedor", "se despliega seguido y se reinicia sin drama"),
-    "panel interno": ("contenedor", "poco trafico, conviene que pese poco"),
-    "base de datos": ("maquina virtual", "guarda datos de huespedes: aislamiento fuerte"),
+    "panel interno": ("contenedor", "poco tráfico, conviene que pese poco"),
+    "base de datos": ("máquina virtual", "guarda datos de huéspedes: aislamiento fuerte"),
 }
 
 

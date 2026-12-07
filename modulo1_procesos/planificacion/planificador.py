@@ -161,6 +161,7 @@ def ejecutar(jornada="jornada_corta", quantum=4):
     resultados = correr(fichas, quantum)
     imprimir(resultados, quantum)
     guardar(resultados)
+    return resultados
 
     ok = all(r["verificado"] for r in resultados.values())
     print(f"\n  Métricas recalculadas desde la bitácora: {'coinciden' if ok else 'NO COINCIDEN'}")

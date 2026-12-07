@@ -46,7 +46,7 @@ def test_reservar_descuenta_en_la_central(central):
 
 def test_pedir_mas_de_lo_que_hay_es_error_de_aplicacion(central):
     r = llamar(central.direccion, "reservar", "suite", 99)
-    assert r["tipo"] == "error de aplicacion"
+    assert r["tipo"] == "error de aplicación"
 
 
 def test_un_metodo_que_no_existe_es_error_de_protocolo(central):

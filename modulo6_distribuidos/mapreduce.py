@@ -6,7 +6,7 @@ a la central y que ella sume. MapReduce hace lo contrario, y por una razón
 práctica: **mover los datos cuesta más que mover el cálculo**.
 
   MAP        cada sede procesa SUS PROPIAS ventas, donde están, sin mandarlas
-             a ninguna parte. Produce pares (tipo de habitacion, noches).
+             a ninguna parte. Produce pares (tipo de habitación, noches).
   SHUFFLE    los pares se agrupan por tipo: todos los "doble" juntos.
   REDUCE     se suman los de cada grupo y sale el total de la cadena.
 

@@ -86,7 +86,7 @@ def test_no_se_delata_que_usuarios_existen(sistema):
 
 # ============================================ 3. autenticar vs. autorizar
 def test_sin_sesion_no_se_mira_siquiera_la_matriz(sistema):
-    assert sistema.operar("ana", "leer", "tarifas.csv")["motivo"] == "sin sesion"
+    assert sistema.operar("ana", "leer", "tarifas.csv")["motivo"] == "sin sesión"
 
 
 def test_entrar_no_es_lo_mismo_que_poder(sistema):

@@ -40,13 +40,13 @@ class CentralDeReservas:
         self.llamadas.append(("disponibilidad", tipo))
         if tipo not in self.catalogo:
             # ERROR DE APLICACIÓN: la central contesta, y contesta que no
-            raise ValueError(f"el tipo '{tipo}' no existe en el catalogo")
+            raise ValueError(f"el tipo '{tipo}' no existe en el catálogo")
         return self.catalogo[tipo]
 
     def reservar(self, tipo, cantidad):
         self.llamadas.append(("reservar", tipo, cantidad))
         if tipo not in self.catalogo:
-            raise ValueError(f"el tipo '{tipo}' no existe en el catalogo")
+            raise ValueError(f"el tipo '{tipo}' no existe en el catálogo")
         if cantidad > self.catalogo[tipo]:
             raise ValueError(f"solo quedan {self.catalogo[tipo]} de tipo {tipo}")
         self.catalogo[tipo] -= cantidad
@@ -101,7 +101,7 @@ def llamar(direccion, metodo, *args):
         # LA CENTRAL CONTESTÓ: o el pedido no se puede, o el metodo no existe
         existe = "method" not in fallo.faultString.lower()
         return {"ok": False,
-                "tipo": "error de aplicacion" if existe else "error de protocolo",
+                "tipo": "error de aplicación" if existe else "error de protocolo",
                 "valor": fallo.faultString}
     except (ConnectionError, OSError) as error:
         # LA CENTRAL NO CONTESTÓ: no se sabe si el pedido llego o no
@@ -117,7 +117,7 @@ def demostrar():
         ("reservar 3 dobles", ("reservar", "doble", 3)),
         ("reservar 9 suites", ("reservar", "suite", 9)),
         ("consultar un tipo que no existe", ("disponibilidad", "bungalow")),
-        ("llamar a un metodo que no existe", ("cancelar", "doble")),
+        ("llamar a un método que no existe", ("cancelar", "doble")),
     ]
     salida = [{"paso": nombre, **llamar(direccion, *args)} for nombre, args in pasos]
     servidor.apagar()

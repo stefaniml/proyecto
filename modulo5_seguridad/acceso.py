@@ -3,7 +3,7 @@
 Son dos preguntas seguidas, y conviene no confundirlas:
 
   AUTENTICACIÓN  ¿quién eres? Se responde con la contraseña, en
-                 autenticacion.py. Si falla, no se entra y punto.
+                 autenticación.py. Si falla, no se entra y punto.
   AUTORIZACIÓN   ya sé quién eres, ¿puedes hacer ESTO? Se responde con la
                  matriz de acceso, que es la del Módulo 4.
 
@@ -55,13 +55,13 @@ class SistemaDelHotel:
         if resultado["entro"]:
             # LA SESIÓN GUARDA EL ROL, no la contraseña
             self.sesiones[nombre] = resultado["rol"]
-        self._anotar(nombre, "iniciar sesion", "-", resultado["entro"],
+        self._anotar(nombre, "iniciar sesión", "-", resultado["entro"],
                      resultado["motivo"])
         return resultado
 
     def salir(self, nombre: str) -> None:
         self.sesiones.pop(nombre, None)
-        self._anotar(nombre, "cerrar sesion", "-", True, "correcto")
+        self._anotar(nombre, "cerrar sesión", "-", True, "correcto")
 
     # -------------------------------------------------- autorización ---
     def operar(self, nombre: str, accion: str, archivo: str) -> dict:
@@ -69,7 +69,7 @@ class SistemaDelHotel:
         rol = self.sesiones.get(nombre)
         if rol is None:
             # NO AUTENTICADO: ni se mira la matriz
-            return self._anotar(nombre, accion, archivo, False, "sin sesion")
+            return self._anotar(nombre, accion, archivo, False, "sin sesión")
         if not permisos.puede(rol, archivo, accion):
             # AUTENTICADO PERO NO AUTORIZADO: es quien dice, pero no le toca
             return self._anotar(nombre, accion, archivo, False,

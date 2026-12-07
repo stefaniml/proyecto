@@ -18,12 +18,40 @@ import subprocess
 import sys
 from pathlib import Path
 
+# La consola de Windows abre en cp1252 y se come las tildes; esto la pasa a UTF-8.
+for _flujo in (sys.stdout, sys.stderr):
+    try:
+        _flujo.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 RAIZ = Path(__file__).resolve().parent
 sys.path.insert(0, str(RAIZ))
 
 HAY_C = os.name == "posix"          # Linux / WSL: fork() y exec() existen
 CARPETA_C = RAIZ / "modulo1_procesos" / "procesos_c"
 
+
+
+# ================================================================= formato ===
+def num(x):
+    """12345678 -> '12 345 678' (separador de miles a la espanola)."""
+    return f"{x:,}".replace(",", " ")
+
+
+def dec(x, cifras=2):
+    """8.2 -> '8,20' (coma decimal y miles con espacio)."""
+    return f"{x:,.{cifras}f}".replace(",", "\x00").replace(".", ",").replace("\x00", " ")
+
+
+def resumen(*lineas):
+    """Cierra cada modulo con las cifras que hay que recordar."""
+    ancho = max(len(a) for a, _ in lineas)
+    print("\n  " + "-" * 68)
+    print("  RESUMEN DEL MÓDULO")
+    for etiqueta, valor in lineas:
+        print(f"    {etiqueta:<{ancho}}   {valor}")
+    print("  " + "-" * 68)
 
 # ================================================================ utilidades ===
 def preguntar(texto, defecto):
@@ -54,7 +82,15 @@ def compilar(*programas):
 # ================================================================== Módulo 1 ===
 def m1_hilos():
     from modulo1_procesos.hilos import hilos
-    hilos.ejecutar()
+    filas = hilos.ejecutar()
+    if filas:
+        mejor = max(filas, key=lambda f: f["mejora"])
+        resumen(
+            (f"Mayor ganancia · {mejor['tramite']} ({mejor['tareas']} subtareas)",
+             f"{dec(mejor['sin_hilos'])} s  ->  {dec(mejor['con_hilos'])} s "
+             f"({dec(mejor['mejora'], 1)}x)"),
+            ("Qué marca el límite", "la subtarea más lenta, no la suma de todas"),
+        )
 
 
 def m1_planificacion():
@@ -64,7 +100,26 @@ def m1_planificacion():
         print("  El quantum debe ser un entero positivo, se usa 4.")
         quantum = "4"
     print()
-    planificador.ejecutar("jornada_corta", int(quantum))
+    resultados = planificador.ejecutar("jornada_corta", int(quantum))
+
+    met = {n: r["metricas"] for n, r in resultados.items()}
+    mejor_e = min(met, key=lambda n: met[n]["espera_promedio"])
+    peor_e = max(met, key=lambda n: met[n]["espera_promedio"])
+    mejor_r = min(met, key=lambda n: met[n]["respuesta_promedio"])
+    espera_mas_larga = max(resultados["Prioridad"]["fichas"],
+                           key=lambda f: f.tiempo_espera)
+    resumen(
+        ("Espera promedio mínima",
+         f"{mejor_e}, {dec(met[mejor_e]['espera_promedio'])} min"),
+        ("Respuesta promedio mínima",
+         f"{mejor_r}, {dec(met[mejor_r]['respuesta_promedio'])} min"),
+        ("Peor espera promedio",
+         f"{peor_e}, {dec(met[peor_e]['espera_promedio'])} min"),
+        ("Inanición bajo Prioridad",
+         f"{espera_mas_larga.pid} ({espera_mas_larga.duracion} min de trámite) "
+         f"esperó {espera_mas_larga.tiempo_espera} min"),
+    )
+    print("  Ninguna política gana en las dos métricas a la vez.")
 
 
 def m1_fork_exec():
@@ -84,10 +139,21 @@ def m2_sincronizacion():
 
     # --- 1. condición de carrera y exclusión mutua ---------------------------
     print("  [1] Condición de carrera · 5 recepcionistas reservan la 302 a la vez")
+    # SE REPITE: sin proteccion el resultado NO es el mismo en cada ejecucion,
+    # y esa variabilidad es justamente lo que hace dificil cazar estos fallos.
+    VECES = 20
+    carrera = {}
     for usar_mutex in (False, True):
-        r = RegistroHotel(usar_mutex).simular(5)
+        corridas = [RegistroHotel(usar_mutex).simular(5) for _ in range(VECES)]
+        esc = sorted(c["escrituras"] for c in corridas)
+        sob = sorted(c["sobreventas"] for c in corridas)
+        carrera[usar_mutex] = {"min": esc[0], "max": esc[-1],
+                               "sobre_max": sob[-1], "corridas": corridas}
+        rango = f"{esc[0]}" if esc[0] == esc[-1] else f"{esc[0]} a {esc[-1]}"
+        rango_s = f"{sob[0]}" if sob[0] == sob[-1] else f"{sob[0]} a {sob[-1]}"
         print(f"      {'Con mutex' if usar_mutex else 'Sin mutex'}   "
-              f"{r['escrituras']} escritura(s)  ->  {r['sobreventas']} sobreventa(s)")
+              f"{rango} escritura(s)  ->  {rango_s} sobreventa(s)"
+              f"   (en {VECES} ejecuciones)")
 
     # --- 2. productor-consumidor con semáforos -------------------------------
     a = BufferLimpieza(capacidad=3).simular(total=10)
@@ -101,11 +167,35 @@ def m2_sincronizacion():
 
     # --- 3. interbloqueo y cómo se previene ----------------------------------
     print("\n  [3] Interbloqueo · 5 huéspedes en círculo, cada uno necesita 2 llaves")
+    pasillo = {}
     for con_orden, como in ((False, "Todos: izquierda y luego derecha"),
                             (True, "El último empieza por la derecha")):
-        d = PasilloDeLlaves(huespedes=5).simular(con_orden)
-        print(f"      {como:<34}entraron {d['entraron']} de {d['huespedes']}  ->  "
-              f"{d['bloqueados']} bloqueado(s)")
+        corridas = [PasilloDeLlaves(huespedes=5).simular(con_orden)
+                    for _ in range(VECES)]
+        ent = sorted(c["entraron"] for c in corridas)
+        pasillo[con_orden] = {"min": ent[0], "max": ent[-1],
+                              "completas": sum(1 for e in ent if e == 5)}
+        rango = f"{ent[0]}" if ent[0] == ent[-1] else f"{ent[0]} a {ent[-1]}"
+        print(f"      {como:<34}entraron {rango} de 5"
+              f"   ({pasillo[con_orden]['completas']} de {VECES} sin bloqueo)")
+
+    resumen(
+        ("Habitación 302 sin mutex / con mutex",
+         f"hasta {carrera[False]['max']} escrituras "
+         f"({carrera[False]['sobre_max']} sobreventas)  ->  "
+         f"siempre {carrera[True]['max']}"),
+        ("Armario de 3 sitios con semáforos",
+         f"ocupación máxima {a['ocupacion_maxima']} de {a['capacidad']}; "
+         f"{a['consumidos']} de {a['producidos']} sin pérdidas"),
+        ("Pasillo con orden simétrico / asimétrico",
+         f"entre {pasillo[False]['min']} y {pasillo[False]['max']} de 5  ->  "
+         f"siempre 5 de 5"),
+        ("Lo que varía y lo que no",
+         f"sin protección el resultado cambia entre ejecuciones; "
+         f"con protección fue idéntico las {VECES} veces"),
+    )
+    print("  Proteger el recurso no mejora el rendimiento: evita un resultado incorrecto,")
+    print("  y que el fallo no salga siempre es lo que lo hace difícil de cazar.")
 
 
 # ================================================================== Módulo 3 ===
@@ -141,10 +231,25 @@ def m3_memoria():
     for m in range(1, 6):
         f = [getattr(AlgoritmosReemplazo, n)(belady, m)
              for n in ("fifo", "lru", "optimo")]
-        aviso = "  <- mas marcos y mas fallos" if m == 4 else ""
+        aviso = "  <- más marcos y más fallos" if m == 4 else ""
         print(f"      {m:<9}{f[0]:>7}{f[1]:>7}{f[2]:>8}{aviso}")
-    print("      FIFO empeora al pasar de 3 a 4 marcos; LRU y Optimo no,")
+    print("      FIFO empeora al pasar de 3 a 4 marcos; LRU y Óptimo no,")
     print("      porque son algoritmos de pila.")
+
+    f3 = {n: getattr(AlgoritmosReemplazo, n)(secuencia, marcos)
+          for n in ("fifo", "lru", "optimo")}
+    total = len(secuencia)
+    resumen(
+        ("Fallos con 3 marcos y 20 referencias",
+         f"FIFO {f3['fifo']} ({100 * f3['fifo'] / total:.0f} %) · "
+         f"LRU {f3['lru']} ({100 * f3['lru'] / total:.0f} %) · "
+         f"Óptimo {f3['optimo']} ({100 * f3['optimo'] / total:.0f} %)"),
+        ("LRU frente a FIFO",
+         f"{100 * (f3['fifo'] - f3['lru']) / f3['fifo']:.0f} % menos fallos"),
+        ("Anomalía de Belady",
+         f"FIFO: {AlgoritmosReemplazo.fifo(belady, 3)} fallos con 3 marcos, "
+         f"{AlgoritmosReemplazo.fifo(belady, 4)} con 4"),
+    )
 
 
 
@@ -159,26 +264,26 @@ def m4_es_archivos():
 
     # --- 1. el verificador de tarjetas: sondeo, interrupciones y DMA ---------
     seccion(1, "El POS del banco: tres maneras de esperar un aparato lento")
-    print(f"      {'Metodo':<20}{'CPU (us)':>12}{'% del total':>13}{'Avisos':>9}")
+    print(f"      {'Método':<20}{'CPU (us)':>12}{'% del total':>13}{'Avisos':>9}")
     for n in (4096, 65536):
         print(f"      -- transferencia de {n} bytes "
-              f"(el aparato tarda {dispositivos.transferencia_us(n):,.0f} us) --")
+              f"(el aparato tarda {num(round(dispositivos.transferencia_us(n)))} us) --")
         for metodo, d in dispositivos.comparar(n).items():
-            print(f"      {dispositivos.NOMBRE[metodo]:<20}{d['cpu_us']:>12,.0f}"
-                  f"{d['porcentaje']:>12.2f}%{d['avisos']:>9,}")
+            print(f"      {dispositivos.NOMBRE[metodo]:<20}{num(round(d['cpu_us'])):>12}"
+                  f"{d['porcentaje']:>12.2f}%{num(d['avisos']):>9}")
     print("\n      El aparato tarda lo mismo en los tres casos. Lo que cambia es")
-    print("      cuanto mostrador se gasta en atenderlo.")
+    print("      cuánto mostrador se gasta en atenderlo.")
 
     # --- 2. la impresora de boletas: sin bufer y con doble bufer -------------
     seccion(2, "La impresora de boletas: imprimir y revisar a la vez")
-    print(f"      {'Escenario':<30}{'Sin bufer':>11}{'Doble bufer':>13}{'Ahorro':>9}")
+    print(f"      {'Escenario':<30}{'Sin búfer':>11}{'Doble búfer':>13}{'Ahorro':>9}")
     for lectura, proceso in ((12, 5), (5, 12)):
         d = buffer.comparar(8, lectura, proceso)
         etiqueta = f"imprimir {lectura} ms, revisar {proceso} ms"
         print(f"      {etiqueta:<30}{d['sin_buffer_ms']:>9} ms{d['doble_buffer_ms']:>11} ms"
               f"{d['ahorro_ms']:>7} ms")
         print(f"        marca el ritmo: {d['cuello_de_botella']}")
-    print("\n      El bufer no hace mas rapida a la impresora: evita que el")
+    print("\n      El búfer no hace más rápida a la impresora: evita que el")
     print("      mostrador se quede parado esperandola.")
 
     # --- 3. spooling: tres recepcionistas y una sola impresora ---------------
@@ -190,7 +295,7 @@ def m4_es_archivos():
         print(f"      {como:<42}{d['boletas_intactas']} de {d['recepcionistas']} "
               f"boletas enteras  ->  {d['cortes']} corte(s)")
         if not con_cola:
-            print("        asi sale el papel:")
+            print("        así sale el papel:")
             for linea in impresora.ticket():
                 print(f"          {linea}")
 
@@ -204,12 +309,12 @@ def m4_es_archivos():
         print(f"      {fila['archivo']:<16}{fila['modo']:>6}   "
               + "".join(f"{fila[rol]:<18}" for rol in permisos.ROLES))
     print("\n      Por columna es la ACL; por fila, las capacidades del rol.")
-    print(f"      Llavero de recepcion: {permisos.capacidades('recepcionista')}")
+    print(f"      Llavero de recepción: {permisos.capacidades('recepcionista')}")
 
     # --- 5. el archivador del sotano ----------------------------------------
     seccion(5, "El archivador: contigua, enlazada e indexada")
     print("      Gavetas que hay que abrir para llegar a la parte k:")
-    print(f"      {'Metodo':<12}" + "".join(f"{'k=' + str(k):>7}" for k in (1, 3, 5)))
+    print(f"      {'Método':<12}" + "".join(f"{'k=' + str(k):>7}" for k in (1, 3, 5)))
     for metodo in asignacion.METODOS:
         print(f"      {metodo:<12}"
               + "".join(f"{asignacion.lecturas(metodo, k):>7}" for k in (1, 3, 5)))
@@ -219,60 +324,80 @@ def m4_es_archivos():
           f"{asignacion.mayor_hueco()}")
     print(f"      Un expediente de 6 gavetas seguidas: "
           f"{'entra' if asignacion.entra_contiguo(6) else 'NO entra'}"
-          f"  ->  fragmentacion externa {asignacion.fragmentacion_externa(6)} gavetas")
+          f"  ->  fragmentación externa {asignacion.fragmentacion_externa(6)} gavetas")
 
-    print("\n      Fragmentacion interna (gavetas de 4096 bytes):")
+    print("\n      Fragmentación interna (gavetas de 4096 bytes):")
     for tamano in (10_240, 4_097, 4_096):
         bloques, sobra = asignacion.bloques_y_fragmentacion(tamano)
-        print(f"        {tamano:>6,} bytes -> {bloques} gaveta(s), "
-              f"se desperdician {sobra:,} bytes")
+        print(f"        {num(tamano):>10} bytes -> {bloques} gaveta(s), "
+              f"se desperdician {num(sobra)} bytes")
 
     print(f"\n      Cadena FAT desde la gaveta 4: "
           f"{' -> '.join(str(g) for g in asignacion.cadena(asignacion.FAT, 4))} -> FIN")
-    print(f"      Una gaveta indice lista {asignacion.punteros_por_bloque():,} gavetas "
-          f"-> expediente maximo de {asignacion.tamano_maximo_indexado():,} bytes")
+    print(f"      Una gaveta índice lista {num(asignacion.punteros_por_bloque())} gavetas "
+          f"-> expediente máximo de {num(asignacion.tamano_maximo_indexado())} bytes")
+
+    cmp4k = dispositivos.comparar(4096)
+    b8 = buffer.comparar(8, 12, 5)
+    resumen(
+        ("Coste de CPU al transferir 4 096 B",
+         " · ".join(f"{dispositivos.NOMBRE[m]} {num(round(d['cpu_us']))} us"
+                    for m, d in cmp4k.items())),
+        ("Lo que distingue al DMA",
+         f"su coste no cambia con el tamaño: {num(round(dispositivos.cpu_us('dma', 65536)))}"
+         f" us también para 64 KB"),
+        ("Doble búfer con 8 boletas",
+         f"{b8['sin_buffer_ms']} ms  ->  {b8['doble_buffer_ms']} ms "
+         f"({100 * b8['ahorro_ms'] / b8['sin_buffer_ms']:.0f} % menos)"),
+        ("Lecturas por método de asignación",
+         " · ".join(f"{m} {asignacion.lecturas(m, 5)}"
+                    for m in ("contigua", "enlazada", "indexada"))),
+        ("Permisos en modo octal",
+         " · ".join(f"{f['archivo']} {f['modo']}" for f in permisos.tabla())),
+    )
 
 
 # ================================================================== Módulo 5 ===
 def m5_seguridad():
-    from modulo5_seguridad import cifrado, firewall, fuerza_bruta, virtualizacion
+    from modulo5_seguridad import (autenticacion, cifrado, firewall, fuerza_bruta,
+                                   virtualizacion)
     from modulo5_seguridad.acceso import MODELO_DEL_HOTEL, SistemaDelHotel
 
     def seccion(n, titulo):
         print(f"\n  [{n}] {titulo}")
 
     # --- 1. como se guardan las contrasenas ---------------------------------
-    seccion(1, "Las contrasenas del personal: hash y sal")
+    seccion(1, "Las contraseñas del personal: hash y sal")
     sistema = SistemaDelHotel(iteraciones=20_000)
     sistema.dar_de_alta("ana", "Clave-Ana-2026", "recepcionista")
     sistema.dar_de_alta("luis", "Clave-Ana-2026", "practicante")   # misma clave
     sistema.dar_de_alta("don celso", "Clave-Celso-2026", "gerente")
 
-    print("      Ana y Luis eligieron LA MISMA clave. Asi queda el archivo:")
+    print("      Ana y Luis eligieron LA MISMA clave. Así queda el archivo:")
     print(f"      {'Usuario':<12}{'Rol':<16}{'Sal':<22}{'Huella':<22}")
     for fila in sistema.usuarios.filas():
         print(f"      {fila['usuario']:<12}{fila['rol']:<16}{fila['sal']:<22}"
               f"{fila['huella']:<22}")
-    print("\n      La contrasena no esta escrita en ninguna parte, y como cada uno")
+    print("\n      La contraseña no esta escrita en ninguna parte, y como cada uno")
     print("      tiene su sal, dos claves iguales no se ven iguales.")
 
-    print("\n      Intentos de inicio de sesion:")
+    print("\n      Intentos de inicio de sesión:")
     for clave in ("mala", "mala", "mala", "Clave-Ana-2026"):
         r = sistema.entrar("ana", clave)
         print(f"        clave '{clave}'  ->  {r['motivo']}")
     sistema.usuarios.bloqueados["ana"] = 0          # se desbloquea para seguir
 
     # --- 2. cuanto aguanta una contrasena -----------------------------------
-    seccion(2, "Fuerza bruta: cuanto aguanta cada contrasena")
-    print(f"      {'Contrasena':<24}{'Combinaciones':>28}   Tiempo (peor caso)")
+    seccion(2, "Fuerza bruta: cuánto aguanta cada contraseña")
+    print(f"      {'Contraseña':<24}{'Combinaciones':>28}   Tiempo (peor caso)")
     for fila in fuerza_bruta.tabla():
-        print(f"      {fila['descripcion']:<24}{fila['combinaciones']:>28,}   "
+        print(f"      {fila['descripcion']:<24}{num(fila['combinaciones']):>29}   "
               f"{fila['tiempo']}")
     d = fuerza_bruta.pesa_mas_la_longitud()
-    print(f"\n      Partiendo de 8 minusculas: anadir 4 caracteres multiplica el")
-    print(f"      trabajo por {d['alargar_a_12']:,}; pasar a 95 simbolos, solo por "
-          f"{d['ampliar_a_95']:,}.")
-    print("      Pesa mas la longitud que la variedad.")
+    print(f"\n      Partiendo de 8 minúsculas: añadir 4 caracteres multiplica el")
+    print(f"      trabajo por {num(d['alargar_a_12'])}; pasar a 95 símbolos, solo por "
+          f"{num(d['ampliar_a_95'])}.")
+    print("      Pesa más la longitud que la variedad.")
 
     # --- 3. autenticar no es autorizar --------------------------------------
     seccion(3, f"Control de acceso ({MODELO_DEL_HOTEL}): entrar no es poder")
@@ -307,8 +432,8 @@ def m5_seguridad():
     # --- 5. firewall ---------------------------------------------------------
     seccion(5, "El firewall del servidor del hotel")
     print(f"      Reglas: " + "  ".join(f"{p}/{n}->{d}" for p, n, d in firewall.REGLAS))
-    print(f"      Politica por defecto: {firewall.POLITICA_POR_DEFECTO}\n")
-    print(f"      {'Paquete':<12}{'Servicio':<16}{'Decision':<10}Por que")
+    print(f"      Política por defecto: {firewall.POLITICA_POR_DEFECTO}\n")
+    print(f"      {'Paquete':<12}{'Servicio':<16}{'Decisión':<10}Por qué")
     for fila in firewall.probar():
         print(f"      {fila['paquete']:<12}{fila['servicio']:<16}"
               f"{fila['decision']:<10}{fila['motivo']}")
@@ -320,14 +445,29 @@ def m5_seguridad():
           f"{firewall.evaluar('tcp', 3306, permisiva)['decision']}")
 
     # --- 6. virtualizacion ---------------------------------------------------
-    seccion(6, "Virtualizacion: maquina virtual o contenedor (semana 12)")
-    print(f"      {'Aspecto':<22}{'Maquina virtual':<38}{'Contenedor'}")
+    seccion(6, "Virtualización: máquina virtual o contenedor (semana 12)")
+    print(f"      {'Aspecto':<22}{'Máquina virtual':<38}{'Contenedor'}")
     for fila in virtualizacion.tabla():
         print(f"      {fila['aspecto']:<22}{fila['maquina_virtual']:<38}"
               f"{fila['contenedor']}")
     print("\n      Para el hotel:")
     for servicio, (donde, por_que) in virtualizacion.RECOMENDACION.items():
         print(f"        {servicio:<20}{donde:<18}{por_que}")
+
+    pesa = fuerza_bruta.pesa_mas_la_longitud()
+    resumen(
+        ("Contraseñas", f"nunca se guardan: huella PBKDF2 con "
+                        f"{num(autenticacion.ITERACIONES)} iteraciones y sal por usuario"),
+        ("Misma clave, dos empleados", "huellas distintas gracias a la sal"),
+        ("Longitud frente a variedad",
+         f"4 caracteres más multiplican el trabajo por {num(pesa['alargar_a_12'])}; "
+         f"pasar a 95 símbolos, solo por {num(pesa['ampliar_a_95'])}"),
+        ("Control de acceso",
+         "el permiso es del puesto: al ascender a Ana no se tocó ningún archivo"),
+        ("Cortafuegos",
+         f"{len(firewall.REGLAS)} reglas en orden y política por defecto "
+         f"{firewall.POLITICA_POR_DEFECTO}"),
+    )
 
 
 # ================================================================== Módulo 6 ===
@@ -340,7 +480,7 @@ def m6_distribuidos():
         print(f"\n  [{n}] {titulo}")
 
     print(f"  La cadena tiene tres sedes: {', '.join(SEDES)}.")
-    print(f"  {CENTRAL} es la central: guarda el catalogo y responde a las otras.")
+    print(f"  {CENTRAL} es la central: guarda el catálogo y responde a las otras.")
 
     # --- 1. RPC --------------------------------------------------------------
     seccion(1, "RPC: Callao le pregunta a la central")
@@ -348,12 +488,12 @@ def m6_distribuidos():
     for paso in demostrar():
         print(f"      {paso['paso']:<36}{paso['tipo']:<22}{str(paso['valor'])[:40]}")
     print("\n      Las tres primeras se parecen, pero no son lo mismo: en las dos")
-    print("      de error la central CONTESTO, y en la ultima no contesto nadie.")
-    print("      Ahi esta el problema: no se sabe si el pedido llego o no, asi")
+    print("      de error la central CONTESTO, y en la última no contesto nadie.")
+    print("      Ahi esta el problema: no se sabe si el pedido llego o no, así")
     print("      que reintentar podria duplicar la reserva.")
 
     # --- 2. latidos ----------------------------------------------------------
-    seccion(2, "Latidos: cuando dar por caida a una sede")
+    seccion(2, "Latidos: cuando dar por caída a una sede")
     print("      Callao deja de latir en t=20 (se apago de verdad).")
     print("      Surco tiene un bache de red de 5 s y sigue vivo.\n")
     print(f"      {'Timeout':<10}{'Callao caido en':<20}{'Surco'}")
@@ -362,12 +502,12 @@ def m6_distribuidos():
                   if fila["surco_falsa_alarma"] is not None else "sin falsas alarmas")
         print(f"      {str(fila['timeout']) + ' s':<10}"
               f"{'t=' + str(fila['callao_caido_en']):<20}{alarma}")
-    print("\n      No hay valor correcto: detectar antes cuesta equivocarse mas.")
+    print("\n      No hay valor correcto: detectar antes cuesta equivocarse más.")
 
     # --- 3. quorum -----------------------------------------------------------
-    seccion(3, f"Quorum: la tarifa copiada en N={quorum.N} servidores")
+    seccion(3, f"Quórum: la tarifa copiada en N={quorum.N} servidores")
     print(f"      {'W':<4}{'R':<5}{'R+W>N':<9}{'Lecturas viejas':<22}"
-          f"{'Caidas que tolera':<22}")
+          f"{'Caídas que tolera':<22}")
     for fila in quorum.tabla():
         viejas = (f"{fila['lecturas_viejas']}/{fila['total']}"
                   f" ({fila['porcentaje_viejas']:.0f}%)")
@@ -376,9 +516,9 @@ def m6_distribuidos():
         marca = "SI" if fila["regla"] else "no"
         print(f"      {fila['W']:<4}{fila['R']:<5}{marca:<9}{viejas:<22}{caidas:<22}")
     r = quorum.recomendacion()
-    print("\n      En cuanto R+W>N se cumple, las lecturas viejas caen a cero.")
+    print("\n      En cuánto R+W>N se cumple, las lecturas viejas caen a cero.")
     print(f"      Para el hotel: {r['eleccion']}.")
-    print("      3 + 3 > 5, asi que ninguna sede ve el precio viejo, y aguanta")
+    print("      3 + 3 > 5, así que ninguna sede ve el precio viejo, y aguanta")
     print("      2 servidores caidos tanto al escribir como al leer.")
 
     # --- 4. MapReduce --------------------------------------------------------
@@ -387,7 +527,7 @@ def m6_distribuidos():
     print("      MAP - cada sede procesa lo suyo, sin mandar nada:")
     for sede, noches in d["noches_por_sede"].items():
         print(f"        {sede:<14}{d['pares_por_sede'][sede]} ventas, {noches} noches")
-    print("\n      SHUFFLE - los pares se agrupan por tipo de habitacion:")
+    print("\n      SHUFFLE - los pares se agrupan por tipo de habitación:")
     for tipo, valores in d["grupos"].items():
         print(f"        {tipo:<14}{valores}")
     print("\n      REDUCE - una cifra por tipo:")
@@ -397,17 +537,34 @@ def m6_distribuidos():
     print("      Por la red solo viajaron los pares ya resumidos, no las ventas.")
 
     # --- 5. orquestacion: el despliegue del servicio de reservas ------------
-    seccion(5, "Orquestacion: tres copias del servicio de reservas")
-    print("      reservas.yaml (analisis; no se despliega, no hay cluster):")
+    seccion(5, "Orquestación: tres copias del servicio de reservas")
+    print("      reservas.yaml (análisis; no se despliega, no hay cluster):")
     for linea in orquestacion.yaml_texto().splitlines():
         print(f"        {linea}")
     valido = orquestacion.es_yaml_valido()
     print(f"\n      YAML valido: {'si' if valido else 'no comprobado (falta PyYAML)'}")
-    print("\n      Analisis del manifiesto:")
+    print("\n      Análisis del manifiesto:")
     for pregunta, respuesta in orquestacion.respuestas():
         print(f"        {pregunta}:")
         for trozo in textwrap.wrap(respuesta, 86):
             print(f"          {trozo}")
+
+    q = {(f["W"], f["R"]): f for f in quorum.tabla()}
+    lat = {f["timeout"]: f for f in latidos.tabla()}
+    mr = mapreduce.ejecutar()
+    resumen(
+        ("Quórum que cumple R + W > N",
+         f"W=3, R=3: {q[(3, 3)]['porcentaje_viejas']:.0f} % de lecturas viejas"),
+        ("Quórum que lo incumple por uno",
+         f"W=3, R=2: {q[(3, 2)]['porcentaje_viejas']:.0f} % de lecturas viejas"),
+        ("Detección de caídas",
+         f"con {4} s se detecta en {lat[4]['callao_caido_en']} s pero hay falsa alarma; "
+         f"con 8 s se tarda {lat[8]['callao_caido_en']} s y no la hay"),
+        ("Cierre de caja (MapReduce)",
+         f"{mr['total_cadena']} noches en la cadena; por la red solo viajan los pares"),
+        ("Despliegue", f"{orquestacion.pods_en_pie()} réplicas como estado deseado "
+                       f"(se analiza, no se despliega)"),
+    )
 
 
 # ================================================================= gráficos ===
