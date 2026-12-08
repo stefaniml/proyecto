@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 
 from modulo4_es_archivos.archivos import asignacion, permisos
-from modulo4_es_archivos.es import buffer, dispositivos
+from modulo4_es_archivos.es import buffer, dispositivos, interrupciones
 from modulo4_es_archivos.es.spooling import Impresora
 
 # --- valores de control de la práctica de la semana 9 --------------------
@@ -175,3 +175,56 @@ def test_capacidad_del_indice_y_de_la_fat():
     assert asignacion.punteros_por_bloque() == 1024
     assert asignacion.tamano_maximo_indexado() == 4 * 1024 * 1024
     assert asignacion.entradas_fat(8 * 1024**3) == (2_097_152, 8_388_608)
+
+
+# ============ INTERRUPCIONES CONTRA VOTACIÓN (Parte C, semana 9) ===========
+sin_senales = pytest.mark.skipif(not interrupciones.HAY_SENALES,
+                                 reason="SIGALRM no existe en este sistema")
+
+
+@pytest.mark.parametrize("periodo, duracion, esperados",
+                         [(0.5, 3.0, 6), (0.25, 3.25, 13), (1.0, 3.0, 3)])
+def test_predice_los_avisos_antes_de_ejecutar(periodo, duracion, esperados):
+    assert interrupciones.avisos_esperados(periodo, duracion) == esperados
+
+
+def test_la_votacion_no_atiende_a_nadie():
+    # ESPERA ACTIVA: el mostrador se gasta la espera mirando la pantalla
+    assert interrupciones.con_votacion(0.1, 0.5)["huespedes_atendidos"] == 0
+
+
+def test_la_votacion_consulta_muchisimas_veces():
+    d = interrupciones.con_votacion(0.1, 0.5)
+    assert d["consultas"] > 1000
+    assert d["n_avisos"] == 5
+
+
+@sin_senales
+def test_las_interrupciones_reciben_los_avisos_previstos():
+    d = interrupciones.con_interrupciones(0.1, 0.5)
+    assert d["n_avisos"] == interrupciones.avisos_esperados(0.1, 0.5)
+
+
+@sin_senales
+def test_las_interrupciones_dejan_trabajar_al_mostrador():
+    # LA DIFERENCIA: aquí sí se registra gente mientras se espera el aviso
+    assert interrupciones.con_interrupciones(0.1, 0.5)["huespedes_atendidos"] > 0
+
+
+@sin_senales
+def test_la_interrupcion_no_cuesta_ni_una_consulta():
+    assert interrupciones.con_interrupciones(0.1, 0.5)["consultas"] == 0
+
+
+@sin_senales
+def test_los_avisos_llegan_en_orden_y_espaciados():
+    avisos = interrupciones.con_interrupciones(0.1, 0.5)["avisos"]
+    assert avisos == sorted(avisos)
+    assert all(b - a > 0.05 for a, b in zip(avisos, avisos[1:]))
+
+
+@sin_senales
+def test_el_temporizador_queda_apagado_al_terminar():
+    import signal
+    interrupciones.con_interrupciones(0.1, 0.3)
+    assert signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0)

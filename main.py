@@ -260,7 +260,7 @@ def m3_memoria():
 # ================================================================== Módulo 4 ===
 def m4_es_archivos():
     from modulo4_es_archivos.archivos import asignacion, permisos
-    from modulo4_es_archivos.es import buffer, dispositivos
+    from modulo4_es_archivos.es import buffer, dispositivos, interrupciones
     from modulo4_es_archivos.es.spooling import Impresora
 
     def seccion(n, titulo):
@@ -278,8 +278,23 @@ def m4_es_archivos():
     print("\n      El aparato tarda lo mismo en los tres casos. Lo que cambia es")
     print("      cuánto mostrador se gasta en atenderlo.")
 
+    # --- 2. el aviso del banco: votación contra interrupciones --------------
+    seccion(2, "El aviso del banco: mirar la pantalla o que te avisen")
+    print(f"      El banco avisa cada {interrupciones.PERIODO} s durante "
+          f"{interrupciones.DURACION} s: se esperan "
+          f"{interrupciones.avisos_esperados()} avisos.")
+    if not interrupciones.HAY_SENALES:
+        print("      (Windows no tiene SIGALRM: solo se mide la votación.)")
+    print(f"\n      {'Método':<16}{'Avisos':>8}{'Consultas':>14}{'Huéspedes':>12}")
+    for d in interrupciones.comparar():
+        print(f"      {d['metodo']:<16}{d['n_avisos']:>8}"
+              f"{num(d['consultas']):>14}{d['huespedes_atendidos']:>12}")
+    print("\n      Con votación el mostrador se pasa la espera preguntando y no")
+    print("      atiende a nadie; con interrupciones el aparato avisa y, mientras,")
+    print("      el recepcionista sigue registrando huéspedes.")
+
     # --- 2. la impresora de boletas: sin bufer y con doble bufer -------------
-    seccion(2, "La impresora de boletas: imprimir y revisar a la vez")
+    seccion(3, "La impresora de boletas: imprimir y revisar a la vez")
     print(f"      {'Escenario':<30}{'Sin búfer':>11}{'Doble búfer':>13}{'Ahorro':>9}")
     for lectura, proceso in ((12, 5), (5, 12)):
         d = buffer.comparar(8, lectura, proceso)
@@ -291,7 +306,7 @@ def m4_es_archivos():
     print("      mostrador se quede parado esperandola.")
 
     # --- 3. spooling: tres recepcionistas y una sola impresora ---------------
-    seccion(3, "Spooling: tres boletas a la vez en una sola impresora")
+    seccion(4, "Spooling: tres boletas a la vez en una sola impresora")
     for con_cola, como in ((False, "Sin cola: los tres escriben directo"),
                            (True, "Con cola: dejan el trabajo en la bandeja")):
         impresora = Impresora(con_cola)
@@ -304,7 +319,7 @@ def m4_es_archivos():
                 print(f"          {linea}")
 
     # --- 4. permisos del hotel ----------------------------------------------
-    seccion(4, "Quien puede tocar que: matriz de acceso y modo de Linux")
+    seccion(5, "Quién puede tocar qué: matriz de acceso y modo de Linux")
     print(f"      {'Archivo':<16}{'Modo':>6}   "
           + "".join(f"{rol:<18}" for rol in permisos.ROLES))
     print(f"      {'':<16}{'':>6}   " + "".join(f"{'leer/escribir':<18}"
@@ -316,7 +331,7 @@ def m4_es_archivos():
     print(f"      Llavero de recepción: {permisos.capacidades('recepcionista')}")
 
     # --- 5. el archivador del sotano ----------------------------------------
-    seccion(5, "El archivador: contigua, enlazada e indexada")
+    seccion(6, "El archivador: contigua, enlazada e indexada")
     print("      Gavetas que hay que abrir para llegar a la parte k:")
     print(f"      {'Método':<12}" + "".join(f"{'k=' + str(k):>7}" for k in (1, 3, 5)))
     for metodo in asignacion.METODOS:
@@ -343,10 +358,17 @@ def m4_es_archivos():
 
     cmp4k = dispositivos.comparar(4096)
     b8 = buffer.comparar(8, 12, 5)
+    inter = {d["metodo"]: d for d in interrupciones.comparar()}
     resumen(
         ("Coste de CPU al transferir 4 096 B",
          " · ".join(f"{dispositivos.NOMBRE[m]} {num(round(d['cpu_us']))} us"
                     for m, d in cmp4k.items())),
+        ("Votación frente a interrupciones",
+         f"{num(inter['votacion']['consultas'])} consultas y nadie atendido, "
+         f"frente a "
+         + (f"{inter['interrupciones']['huespedes_atendidos']} huéspedes "
+            f"registrados sin una sola consulta"
+            if "interrupciones" in inter else "las señales que Windows no tiene")),
         ("Lo que distingue al DMA",
          f"su coste no cambia con el tamaño: {num(round(dispositivos.cpu_us('dma', 65536)))}"
          f" us también para 64 KB"),
