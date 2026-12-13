@@ -82,15 +82,7 @@ def compilar(*programas):
 # ================================================================== Módulo 1 ===
 def m1_hilos():
     from modulo1_procesos.hilos import hilos
-    filas = hilos.ejecutar()
-    if filas:
-        mejor = max(filas, key=lambda f: f["mejora"])
-        resumen(
-            (f"Mayor ganancia · {mejor['tramite']} ({mejor['tareas']} subtareas)",
-             f"{dec(mejor['sin_hilos'])} s  ->  {dec(mejor['con_hilos'])} s "
-             f"({dec(mejor['mejora'], 1)}x)"),
-            ("Qué marca el límite", "la subtarea más lenta, no la suma de todas"),
-        )
+    hilos.ejecutar()
 
 
 def m1_planificacion():
@@ -100,26 +92,7 @@ def m1_planificacion():
         print("  El quantum debe ser un entero positivo, se usa 4.")
         quantum = "4"
     print()
-    resultados = planificador.ejecutar("jornada_corta", int(quantum))
-
-    met = {n: r["metricas"] for n, r in resultados.items()}
-    mejor_e = min(met, key=lambda n: met[n]["espera_promedio"])
-    peor_e = max(met, key=lambda n: met[n]["espera_promedio"])
-    mejor_r = min(met, key=lambda n: met[n]["respuesta_promedio"])
-    espera_mas_larga = max(resultados["Prioridad"]["fichas"],
-                           key=lambda f: f.tiempo_espera)
-    resumen(
-        ("Espera promedio mínima",
-         f"{mejor_e}, {dec(met[mejor_e]['espera_promedio'])} min"),
-        ("Respuesta promedio mínima",
-         f"{mejor_r}, {dec(met[mejor_r]['respuesta_promedio'])} min"),
-        ("Peor espera promedio",
-         f"{peor_e}, {dec(met[peor_e]['espera_promedio'])} min"),
-        ("Inanición bajo Prioridad",
-         f"{espera_mas_larga.pid} ({espera_mas_larga.duracion} min de trámite) "
-         f"esperó {espera_mas_larga.tiempo_espera} min"),
-    )
-    print("  Ninguna política gana en las dos métricas a la vez.")
+    planificador.ejecutar("jornada_corta", int(quantum))
 
 
 def m1_fork_exec():
@@ -139,22 +112,10 @@ def m2_sincronizacion():
 
     # --- 1. condición de carrera y exclusión mutua ---------------------------
     print("  [1] Condición de carrera · 5 recepcionistas reservan la 302 a la vez")
-    # SE REPITE: sin proteccion el resultado NO es el mismo en cada ejecucion,
-    # y esa variabilidad es justamente lo que hace dificil cazar estos fallos.
-    VECES = 20
-    print(f"      (cada escenario se repite {VECES} veces)")
-    carrera = {}
     for usar_mutex in (False, True):
-        corridas = [RegistroHotel(usar_mutex).simular(5) for _ in range(VECES)]
-        esc = sorted(c["escrituras"] for c in corridas)
-        sob = sorted(c["sobreventas"] for c in corridas)
-        carrera[usar_mutex] = {"min": esc[0], "max": esc[-1],
-                               "sobre_max": sob[-1], "corridas": corridas}
-        rango = f"{esc[0]}" if esc[0] == esc[-1] else f"{esc[0]} a {esc[-1]}"
-        rango_s = f"{sob[0]}" if sob[0] == sob[-1] else f"{sob[0]} a {sob[-1]}"
+        r = RegistroHotel(usar_mutex).simular(5)
         print(f"      {'Con mutex' if usar_mutex else 'Sin mutex'}   "
-              f"{rango} escritura(s)  ->  {rango_s} sobreventa(s)"
-              f"   (en {VECES} ejecuciones)")
+              f"{r['escrituras']} escritura(s)  ->  {r['sobreventas']} sobreventa(s)")
 
     # --- 2. productor-consumidor con semáforos -------------------------------
     a = BufferLimpieza(capacidad=3).simular(total=10)
@@ -168,38 +129,11 @@ def m2_sincronizacion():
 
     # --- 3. interbloqueo y cómo se previene ----------------------------------
     print("\n  [3] Interbloqueo · 5 huéspedes en círculo, cada uno necesita 2 llaves")
-    pasillo = {}
-    VECES_PASILLO = 10      # cada corrida bloqueada espera su tiempo de espera
-    print(f"      (cada escenario se repite {VECES_PASILLO} veces; "
-          f"la versión bloqueada tarda unos segundos)")
     for con_orden, como in ((False, "Todos: izquierda y luego derecha"),
                             (True, "El último empieza por la derecha")):
-        corridas = [PasilloDeLlaves(huespedes=5).simular(con_orden)
-                    for _ in range(VECES_PASILLO)]
-        ent = sorted(c["entraron"] for c in corridas)
-        pasillo[con_orden] = {"min": ent[0], "max": ent[-1],
-                              "completas": sum(1 for e in ent if e == 5)}
-        rango = f"{ent[0]}" if ent[0] == ent[-1] else f"{ent[0]} a {ent[-1]}"
-        print(f"      {como:<34}entraron {rango} de 5"
-              f"   ({pasillo[con_orden]['completas']} de {VECES_PASILLO} sin bloqueo)")
-
-    resumen(
-        ("Habitación 302 sin mutex / con mutex",
-         f"hasta {carrera[False]['max']} escrituras "
-         f"({carrera[False]['sobre_max']} sobreventas)  ->  "
-         f"siempre {carrera[True]['max']}"),
-        ("Armario de 3 sitios con semáforos",
-         f"ocupación máxima {a['ocupacion_maxima']} de {a['capacidad']}; "
-         f"{a['consumidos']} de {a['producidos']} sin pérdidas"),
-        ("Pasillo con orden simétrico / asimétrico",
-         f"entre {pasillo[False]['min']} y {pasillo[False]['max']} de 5  ->  "
-         f"siempre 5 de 5"),
-        ("Lo que varía y lo que no",
-         f"sin protección el resultado cambia entre ejecuciones; "
-         f"con protección fue idéntico todas las veces"),
-    )
-    print("  Proteger el recurso no mejora el rendimiento: evita un resultado incorrecto,")
-    print("  y que el fallo no salga siempre es lo que lo hace difícil de cazar.")
+        d = PasilloDeLlaves(huespedes=5).simular(con_orden)
+        print(f"      {como:<34}entraron {d['entraron']} de {d['huespedes']}  ->  "
+              f"{d['bloqueados']} bloqueado(s)")
 
 
 # ================================================================== Módulo 3 ===
@@ -240,20 +174,6 @@ def m3_memoria():
     print("      FIFO empeora al pasar de 3 a 4 marcos; LRU y Óptimo no,")
     print("      porque son algoritmos de pila.")
 
-    f3 = {n: getattr(AlgoritmosReemplazo, n)(secuencia, marcos)
-          for n in ("fifo", "lru", "optimo")}
-    total = len(secuencia)
-    resumen(
-        ("Fallos con 3 marcos y 20 referencias",
-         f"FIFO {f3['fifo']} ({100 * f3['fifo'] / total:.0f} %) · "
-         f"LRU {f3['lru']} ({100 * f3['lru'] / total:.0f} %) · "
-         f"Óptimo {f3['optimo']} ({100 * f3['optimo'] / total:.0f} %)"),
-        ("LRU frente a FIFO",
-         f"{100 * (f3['fifo'] - f3['lru']) / f3['fifo']:.0f} % menos fallos"),
-        ("Anomalía de Belady",
-         f"FIFO: {AlgoritmosReemplazo.fifo(belady, 3)} fallos con 3 marcos, "
-         f"{AlgoritmosReemplazo.fifo(belady, 4)} con 4"),
-    )
 
 
 
