@@ -1,8 +1,8 @@
-"""Modulo 2 · La pizarra de reservas (condicion de carrera y exclusion mutua).
+"""Módulo 2 · La pizarra de reservas (condicion de carrera y exclusion mutua).
 
-Varios recepcionistas consultan la misma pizarra y asignan la misma habitacion.
+Varios recepcionistas consultan la misma pizarra y asignan la misma habitación.
 Entre LEER "libre" y ESCRIBIR el nombre hay un hueco: en ese hueco otro
-recepcionista puede leer tambien "libre". Los dos creen que esta disponible y
+recepcionista puede leer también "libre". Los dos creen que esta disponible y
 los dos la asignan.
 
 Teoria de la semana 5:
@@ -10,15 +10,15 @@ Teoria de la semana 5:
   - el error que produce se llama CONDICION DE CARRERA,
   - se evita con EXCLUSION MUTUA: un mutex deja entrar a uno a la vez.
 
-Lo que medimos es cuantas veces se escribio sobre la misma habitacion.
-Lo correcto es una sola escritura; cada escritura de mas es una sobreventa.
+Lo que medimos es cuántas veces se escribio sobre la misma habitación.
+Lo correcto es una sola escritura; cada escritura de más es una sobreventa.
 """
 import threading
 import time
 
 
 class RegistroHotel:
-    """La habitacion 302 de la pizarra, con o sin candado."""
+    """La habitación 302 de la pizarra, con o sin candado."""
 
     HABITACION = "302"
 
@@ -47,7 +47,7 @@ class RegistroHotel:
 
     # ------------------------------------------------------ simulacion ---
     def simular(self, recepcionistas: int = 5) -> dict:
-        """Lanza N recepcionistas a la vez sobre la misma habitacion."""
+        """Lanza N recepcionistas a la vez sobre la misma habitación."""
         self.pizarra[self.HABITACION] = "libre"
         self.escrituras = 0
 

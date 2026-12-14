@@ -32,9 +32,9 @@ TRADUCCIONES = [
     (     0, 0,     0, 5, 20_480),   # 5 x 4096 +    0
 ]
 
-SECUENCIA = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2]
+SECUENCIA = [7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1]
 MARCOS = 3
-FALLOS_A_MANO = {"fifo": 10, "lru": 9, "optimo": 7}
+FALLOS_A_MANO = {"fifo": 15, "lru": 12, "optimo": 9}
 
 
 # ======================================== 1. traducción de direcciones ===
@@ -73,3 +73,31 @@ def test_optimo_nunca_falla_mas_que_lru_ni_lru_mas_que_fifo():
     """Con la misma secuencia y los mismos marcos: Óptimo <= LRU <= FIFO."""
     f = {n: getattr(AlgoritmosReemplazo, n)(SECUENCIA, MARCOS) for n in FALLOS_A_MANO}
     assert f["optimo"] <= f["lru"] <= f["fifo"]
+
+
+# ===================== LA ANOMALIA DE BELADY ==============================
+# Cadena clasica con la que Belady et al. (1969) mostraron que dar MAS
+# marcos a FIFO puede producir MAS fallos. Contada a mano:
+#   marcos: 1   2   3   4   5
+#   FIFO:  12  12   9  10   5   <- sube de 9 a 10 al pasar de 3 a 4 marcos
+CADENA_BELADY = [1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5]
+FIFO_BELADY = {1: 12, 2: 12, 3: 9, 4: 10, 5: 5}
+
+
+@pytest.mark.parametrize("marcos, esperado", sorted(FIFO_BELADY.items()))
+def test_fifo_reproduce_la_cadena_de_belady(marcos, esperado):
+    assert AlgoritmosReemplazo.fifo(CADENA_BELADY, marcos) == esperado
+
+
+def test_fifo_empeora_al_anadir_un_marco():
+    # LA ANOMALIA: mas memoria y, sin embargo, mas fallos
+    assert (AlgoritmosReemplazo.fifo(CADENA_BELADY, 4)
+            > AlgoritmosReemplazo.fifo(CADENA_BELADY, 3))
+
+
+@pytest.mark.parametrize("algoritmo", ["lru", "optimo"])
+def test_los_algoritmos_de_pila_no_sufren_la_anomalia(algoritmo):
+    # LRU y Optimo pertenecen a la clase de algoritmos de pila: nunca empeoran
+    fallos = [getattr(AlgoritmosReemplazo, algoritmo)(CADENA_BELADY, m)
+              for m in range(1, 6)]
+    assert all(a >= b for a, b in zip(fallos, fallos[1:]))

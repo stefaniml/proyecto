@@ -1,4 +1,4 @@
-"""Modulo 2 · El pasillo de las llaves (interbloqueo y como se rompe).
+"""Módulo 2 · El pasillo de las llaves (interbloqueo y como se rompe).
 
 Cinco huespedes en un pasillo circular. Entre cada par de puertas hay una sola
 llave, y cada huesped necesita las dos que tiene a los lados para entrar.
@@ -10,7 +10,7 @@ requisitos de Coffman a la vez:
   2. retencion y espera   agarra la izquierda y espera la derecha sin soltarla,
   3. no expropiacion      nadie le puede quitar la llave,
   4. espera circular      cada uno espera al de al lado, en circulo.
-Basta con romper UNO. Aqui rompemos el cuarto: el ultimo huesped toma primero
+Basta con romper UNO. Aqui rompemos el cuarto: el último huesped toma primero
 la llave de su derecha, y con eso el circulo deja de cerrarse.
 
 La barrera hace que los cinco arranquen en el mismo instante: sin ella el
